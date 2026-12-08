@@ -6,13 +6,13 @@ needs no other extension or block operator.
 
 ## Setup
 
-Add a row to the `library` sheet of the site's DA config (`https://da.live/config#/{org}/{site}/`):
+After deploying the code, add a row to the `library` sheet of the site's DA config (`https://da.live/config#/shraddhasingh683/da-boilerplate/`):
 
 | title | path |
 |---|---|
-| Form Editor | `https://main--daform--sakshi-arora1.preview.da.live/tools/form-editor/form-editor.html` |
+| Form Editor | `https://main--da-boilerplate--shraddhasingh683.preview.da.live/tools/form-editor/form-editor.html` |
 
-Reload the editor, open **Form Editor** from the sidebar, and place the cursor in a form block.
+Leave `experience` empty for the side panel. Reload the editor, open **Form Editor** from the sidebar, and place the cursor in a form block containing embedded JSON, not a link to a sheet.
 
 ## Outline
 
@@ -38,8 +38,8 @@ panel in it to open that one's properties.
 
 Built from the component models in `blocks/form/models/form-components` (`...` references into
 `form-common` are resolved): the model's tabs (Basic, Validation, Help Content, …), its fields and
-their conditions, plus a **JSON** tab for the item as a whole. Changes are saved as soon as a field
-changes. Model fields map to the item's AF JSON:
+their conditions, plus a **JSON** tab for the item as a whole. Changes are applied to the live
+document as soon as a field changes; persistence follows DA's normal saving. Model fields map to the item's AF JSON:
 
 - `jcr:title` → `label.value`, `hideTitle` → `label.visible: false`
 - `*Message` fields → `constraintMessages.*`, `minimumDate` / `maximumDate` → `minimum` / `maximum`
@@ -76,4 +76,4 @@ Text Input model.
   It contains only the iframe connection and required message/id helpers; outline registration
   and relaying remain in `scripts/block-operator-sync.js`. The Form Editor does not import that
   scripts entry point.
-- Tests: `npm test` (`test/form-editor.test.mjs`).
+- The upstream tests are not included in this snapshot. This repository provides `npm run lint`, not an `npm test` script.

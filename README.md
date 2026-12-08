@@ -1,15 +1,15 @@
-# Garage Week 2026 Winter
+# DA Boilerplate Forms
 
-A form-first AEM Edge Delivery Services site. The repo started as a fork of [aem-boilerplate](https://github.com/adobe/aem-boilerplate); on top of the template it adds the **Adaptive Forms block** so a form authored as a spreadsheet renders on an EDS page and submits through Adobe's Forms Submission Service.
+A form-first AEM Edge Delivery Services site created from the [aem-boilerplate](https://github.com/adobe/aem-boilerplate) template. The Forms additions are imported from [navneet-ag/garage-week-2026-winter](https://github.com/navneet-ag/garage-week-2026-winter) at `06fecc5`: the **Adaptive Forms block** renders forms on EDS pages, and the **Form Editor sidebar** edits embedded form JSON in DA.
 
 ## Environments
 
 | Environment | URL |
 |---|---|
-| Preview | https://main--garage-week-2026-winter--navneet-ag.aem.page/ |
-| Live | https://main--garage-week-2026-winter--navneet-ag.aem.live/ |
+| Preview | https://main--da-boilerplate--shraddhasingh683.aem.page/ |
+| Live | https://main--da-boilerplate--shraddhasingh683.aem.live/ |
 
-Both return 404 until the repository is connected to a content source and the first page is previewed (see [Set up the site](#set-up-the-site)).
+These URLs require Code Sync, a connected content source, and previewed or published content (see [Set up the site](#set-up-the-site)).
 
 ## What is in the repo
 
@@ -30,21 +30,21 @@ A form is two pieces of content, not two more blocks:
 
 Prerequisites: Node 18+, a GitHub account, an Adobe ID with access to [da.live](https://da.live), and an AEM Forms license.
 
-1. **Install AEM Code Sync** on `navneet-ag/garage-week-2026-winter` – https://github.com/apps/aem-code-sync/installations/new (choose *Only select repositories*, then this repo). Code Sync creates the `aem.page` / `aem.live` hosts for every branch.
-2. **Choose the content store** in the setup wizard that follows. This repo uses **DA** (Document Authoring) – the config becomes `content.source: { "type": "markup", "url": "https://content.da.live/navneet-ag/garage-week-2026-winter" }`. Check it with an IMS token:
+1. **Install AEM Code Sync** on `shraddhasingh683/da-boilerplate` – https://github.com/apps/aem-code-sync/installations/new (choose *Only select repositories*, then this repo). Code Sync creates the `aem.page` / `aem.live` hosts for every branch.
+2. **Choose DA as the content store** in the setup wizard that follows. The config should be `content.source: { "type": "markup", "url": "https://content.da.live/shraddhasingh683/da-boilerplate" }`. Check it with an IMS token:
 
    ```sh
    curl -s -H "Authorization: Bearer $DA_TOKEN" \
-     https://admin.hlx.page/config/navneet-ag/sites/garage-week-2026-winter.json
+     https://admin.hlx.page/config/shraddhasingh683/sites/da-boilerplate.json
    ```
 
-3. **Create the site in DA** – [da.live](https://da.live) → *Create site* → org `navneet-ag`, site `garage-week-2026-winter`, pointing at this GitHub repo. Then create `nav`, `footer` and `index` documents.
-4. **Preview** each document from the AEM Sidekick (or `POST https://admin.hlx.page/preview/navneet-ag/garage-week-2026-winter/main/<path>`). The home page needs an `<h1>`.
+3. **Create the site in DA** – [da.live](https://da.live) → *Create site* → org `shraddhasingh683`, site `da-boilerplate`, pointing at this GitHub repo. Then create `nav`, `footer` and `index` documents.
+4. **Preview** each document from the AEM Sidekick (or `POST https://admin.hlx.page/preview/shraddhasingh683/da-boilerplate/main/<path>`). The home page needs an `<h1>`.
 5. Confirm the site is wired up:
 
    ```sh
    curl -s -o /dev/null -w '%{http_code}\n' \
-     https://admin.hlx.page/ping/navneet-ag/garage-week-2026-winter
+     https://admin.hlx.page/ping/shraddhasingh683/da-boilerplate
    ```
 
 `fstab.yaml`, `helix-query.yaml` and `paths.json` are retired. Content source and other site settings live in the config service at `tools.aem.live`.
@@ -58,7 +58,7 @@ Prerequisites: Node 18+, a GitHub account, an Adobe ID with access to [da.live](
    Supported types include every HTML5 input type plus `textarea`, `select`, `fieldset`, checkbox/radio groups, panels and repeatable panels. See [form components](https://experienceleague.adobe.com/en/docs/experience-manager-cloud-service/content/edge-delivery/build-forms/forms-references/form-components).
 3. Add the submit row: `Type` = `submit`, `Label` = button text, `Action` = the spreadsheet URL that should receive submissions (next section), `Value` = the thank-you message (a URL here redirects instead).
 4. Share the workbook with `forms@adobe.com` as **Editor**.
-5. Preview the sheet with the Sidekick and copy its `.json` URL, e.g. `https://main--garage-week-2026-winter--navneet-ag.aem.page/contact-us.json`.
+5. Preview the sheet with the Sidekick and copy its `.json` URL, e.g. `https://main--da-boilerplate--shraddhasingh683.aem.page/contact-us.json`.
 6. On the page in DA, insert a one-column, two-row table named `Form`, and put that `.json` URL in the second row as a **hyperlink** (plain text is ignored).
 
 The same definition can be kept in the repo – `forms/contact-us.json` is a working example. Committed files are served from the site origin, so a page can link to `/forms/contact-us.json` instead of the Sidekick URL. That is the quickest way to iterate a form in this repo.
@@ -88,24 +88,26 @@ A definition is the sheet the pipeline would have produced:
 
 - Source: `sakshi-arora1/daform` at commit `a146389` (`tools/form-editor`). That repo is a work in progress, so treat this copy as a snapshot and re-sync from it.
 - It loads the component models from `blocks/form/models/form-components/` on this site, including `_form.json`.
-- It is registered in the `library` sheet of the site config (`https://da.live/config#/navneet-ag/garage-week-2026-winter`):
+- After deploying the code, register it in the `library` sheet of the site config (`https://da.live/config#/shraddhasingh683/da-boilerplate`):
 
   | title | path |
   |---|---|
-  | Form Editor | `https://main--garage-week-2026-winter--navneet-ag.preview.da.live/tools/form-editor/form-editor.html` |
+  | Form Editor | `https://main--da-boilerplate--shraddhasingh683.preview.da.live/tools/form-editor/form-editor.html` |
 
-- Try it on `/form-editor-demo`: reload the DA editor, open **Form Editor** from the sidebar, and put the cursor in the form.
+- Create a DA page containing a `form` block with an embedded Adaptive Form JSON code block. Reload the DA editor, open **Form Editor** from the sidebar, and put the cursor in that block. The source site's `/form-editor-demo` document is not included in this repository.
 
 It edits forms stored as JSON inside the block (a `<pre><code>` holding the form definition). It does not edit the sheet-based definition in `forms/contact-us.json`, which is a separate model and the one the Forms Submission Service reads.
 
+The React Submission wizard from `adobe-aem-forms/forms-spa` PR #749 is not included. It is hosted and registered separately, and its submission configuration bridge has not been validated with this site's runtime.
+
 ## Submit with the Forms Submission Service
 
-The block submits document-based forms with an action type of `spreadsheet` or `aep` to `https://forms.adobe.com/adobe/forms/af/submit/{base64 form path}` – Adobe's hosted Forms Submission Service. No backend is involved, so nothing is deployed from this repo.
+The block submits document-based forms with an action type of `spreadsheet` or `aep` to `https://forms.adobe.com/adobe/forms/af/submit/{base64 form path}` – Adobe's hosted Forms Submission Service. The backend is Adobe-hosted; this repository does not deploy one.
 
 1. **Add an `incoming` sheet** to the destination workbook (lowercase, exact). Column headers must match the field `Name` values, minus the submit row.
 2. **Share the workbook with `forms@adobe.com` as Editor** (and allow link access where your platform requires it).
 3. **Put the workbook URL in the `Action` column of the submit row** and publish the form.
-4. **Check the destination** – the service verifies the referrer against the site host (`main--garage-week-2026-winter--navneet-ag.aem.page` / `.aem.live`) and the repository against its allowlist. A 403 usually means the repo is not allowlisted yet, or `forms@adobe.com` has no edit access.
+4. **Check the destination** – the service verifies the referrer against the site host (`main--da-boilerplate--shraddhasingh683.aem.page` / `.aem.live`) and the repository against its allowlist. A 403 usually means the repo is not allowlisted yet, or `forms@adobe.com` has no edit access.
 
 Test the endpoint directly (the form id is `base64("<form path>.json")`):
 
@@ -113,17 +115,17 @@ Test the endpoint directly (the form id is `base64("<form path>.json")`):
 FORM_ID=$(printf '/forms/contact-us.json' | base64)
 curl -i -X POST "https://forms.adobe.com/adobe/forms/af/submit/$FORM_ID" \
   --header 'Content-Type: application/json' \
-  --header 'x-adobe-routing: tier=live,bucket=main--garage-week-2026-winter--navneet-ag' \
+  --header 'x-adobe-routing: tier=live,bucket=main--da-boilerplate--shraddhasingh683' \
   --data '{"data":{"name":"Jane Doe","email":"jane@example.com","company":"Example Inc.","message":"Hello"}}'
 ```
 
-`201 Created` means the submission was accepted and queued. Data lands in the `incoming` sheet within seconds. Errors are retried and then dead-lettered by the service.
+`201 Created` means the submission was accepted and queued, not that delivery succeeded. Confirm the submitted values in the destination workbook. Errors are retried and then dead-lettered by the service.
 
 Where submissions go is a property of the form definition, so changing the destination is a content change, not a code change. Email and Adobe Experience Platform are also supported destinations.
 
 ### Reading the error
 
-The service returns the reason in the `x-error` response header. Two seen while building this site:
+The service returns the reason in the `x-error` response header. Two reported during the source site's setup:
 
 | `x-error` | Cause |
 |---|---|
@@ -139,7 +141,7 @@ npm i
 npx -y @adobe/aem-cli up    # http://localhost:3000, serves previewed content
 ```
 
-Add `?nx=main--garage-week-2026-winter--navneet-ag` to a local URL to preview another branch. Untracked pages can be served from a local `content/` folder.
+Add `?nx=main--da-boilerplate--shraddhasingh683` to a local URL to select this site's main preview. Local pages can be served from a `content/` folder.
 
 ## Linting
 
@@ -155,7 +157,7 @@ Bundled form runtime files (`blocks/form/rules/`) are excluded in `.eslintignore
 Every PR needs a preview link for the branch, e.g.
 
 ```
-https://{branch}--garage-week-2026-winter--navneet-ag.aem.page/{path}
+https://{branch}--da-boilerplate--shraddhasingh683.aem.page/{path}
 ```
 
 Merging to `main` ships code; content is published separately from DA.

@@ -82,22 +82,21 @@ A definition is the sheet the pipeline would have produced:
 }
 ```
 
-## Forms Manager and Form Editor (DA apps)
+## Form Editor (DA sidebar extension)
 
-Two Experience Workspace apps for authoring forms as structured-content documents live in `tools/apps/`:
+`tools/form-editor/` is a sidebar extension for Experience Workspace / DA. With the cursor in a `form` block it shows the form's outline and edits the form JSON that is stored in the block's code block.
 
-| App | Open it at |
-|---|---|
-| Forms Manager (lists every form on the site) | `https://da.live/app/navneet-ag/garage-week-2026-winter/tools/apps/formsmanager/formsmanager` |
-| Form Editor (edit one form) | `https://da.live/app/navneet-ag/garage-week-2026-winter/tools/apps/formeditor/formeditor?path=%2Fforms%2Fcontact-us` |
+- Source: `sakshi-arora1/daform` at commit `a146389` (`tools/form-editor`). That repo is a work in progress, so treat this copy as a snapshot and re-sync from it.
+- It loads the component models from `blocks/form/models/form-components/` on this site, including `_form.json`.
+- It is registered in the `library` sheet of the site config (`https://da.live/config#/navneet-ag/garage-week-2026-winter`):
 
-They are also in the editor's **Prepare** menu, through the `prepare` sheet of the site config (`https://da.live/config#/navneet-ag/garage-week-2026-winter`).
+  | title | path |
+  |---|---|
+  | Form Editor | `https://main--garage-week-2026-winter--navneet-ag.preview.da.live/tools/form-editor/form-editor.html` |
 
-The apps must be served from the site they edit. They read `org` and `site` from the host they run on, and the manager links to the editor under `/app/{org}/{site}/tools/apps/...`. That is why they are vendored here rather than linked from another repo.
+- Try it on `/form-editor-demo`: reload the DA editor, open **Form Editor** from the sidebar, and put the cursor in the form.
 
-- Source: `sakshi-arora1/datest-ue` at commit `d9ce130`. It is a work in progress and is expected to move to the forms team's repo, so treat this copy as a snapshot and re-sync from there.
-- The editor also needs the root-level `component-*.json` catalog files and the `blocks/form` runtime. All are in this repo.
-- They work on `adaptive-form` documents (`/forms/<name>.html`), not on the sheet-based definition in `forms/contact-us.json`. The two models are separate. Only the sheet is read by the Forms Submission Service as described below.
+It edits forms stored as JSON inside the block (a `<pre><code>` holding the form definition). It does not edit the sheet-based definition in `forms/contact-us.json`, which is a separate model and the one the Forms Submission Service reads.
 
 ## Submit with the Forms Submission Service
 

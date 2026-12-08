@@ -1,34 +1,141 @@
-# Your Project's Title...
-Your project's description...
+# Garage Week 2026 Winter
+
+A form-first AEM Edge Delivery Services site. The repo started as a fork of [aem-boilerplate](https://github.com/adobe/aem-boilerplate); on top of the template it adds the **Adaptive Forms block** so a form authored as a spreadsheet renders on an EDS page and submits through Adobe's Forms Submission Service.
 
 ## Environments
-- Preview: https://main--da-boilerplate--shraddhasingh683.aem.page/
-- Live: https://main--da-boilerplate--shraddhasingh683.aem.live/
 
-## Documentation
+| Environment | URL |
+|---|---|
+| Preview | https://main--garage-week-2026-winter--navneet-ag.aem.page/ |
+| Live | https://main--garage-week-2026-winter--navneet-ag.aem.live/ |
 
-Before using the aem-boilerplate, we recommend you to go through the documentation on https://www.aem.live/docs/ and more specifically:
-1. [Developer Tutorial](https://www.aem.live/developer/tutorial)
-2. [The Anatomy of a Project](https://www.aem.live/developer/anatomy-of-a-project)
-3. [Web Performance](https://www.aem.live/developer/keeping-it-100)
-4. [Markup, Sections, Blocks, and Auto Blocking](https://www.aem.live/developer/markup-sections-blocks)
+Both return 404 until the repository is connected to a content source and the first page is previewed (see [Set up the site](#set-up-the-site)).
 
-## Installation
+## What is in the repo
+
+| Path | What it does |
+|---|---|
+| `blocks/form/` | Adaptive Forms block (vendored from [adobe-rnd/aem-boilerplate-forms](https://github.com/adobe-rnd/aem-boilerplate-forms)). Renders a form definition and submits it. |
+| `blocks/hero`, `cards`, `columns`, `header`, `footer`, `fragment`, `widget` | Boilerplate blocks, unchanged. |
+| `forms/contact-us.json` | Sample form definition (sheet format). Replace the `Action` value with your spreadsheet URL. |
+| `scripts/aem.js` | Vendored EDS core. Do not edit. |
+| `styles/`, `fonts/`, `icons/` | Base theme. |
+
+A form is two pieces of content, not two more blocks:
+
+1. **Form definition** – a sheet JSON that lists the fields. Authored in Google Sheets / Excel, or edited directly as JSON.
+2. **A page with a `Form` block** – one table row whose second cell links to the published `.json` of the definition.
+
+## Set up the site
+
+Prerequisites: Node 18+, a GitHub account, an Adobe ID with access to [da.live](https://da.live), and an AEM Forms license.
+
+1. **Install AEM Code Sync** on `navneet-ag/garage-week-2026-winter` – https://github.com/apps/aem-code-sync/installations/new (choose *Only select repositories*, then this repo). Code Sync creates the `aem.page` / `aem.live` hosts for every branch.
+2. **Choose the content store** in the setup wizard that follows. This repo uses **DA** (Document Authoring) – the config becomes `content.source: { "type": "markup", "url": "https://content.da.live/navneet-ag/garage-week-2026-winter" }`. Check it with an IMS token:
+
+   ```sh
+   curl -s -H "Authorization: Bearer $DA_TOKEN" \
+     https://admin.hlx.page/config/navneet-ag/sites/garage-week-2026-winter.json
+   ```
+
+3. **Create the site in DA** – [da.live](https://da.live) → *Create site* → org `navneet-ag`, site `garage-week-2026-winter`, pointing at this GitHub repo. Then create `nav`, `footer` and `index` documents.
+4. **Preview** each document from the AEM Sidekick (or `POST https://admin.hlx.page/preview/navneet-ag/garage-week-2026-winter/main/<path>`). The home page needs an `<h1>`.
+5. Confirm the site is wired up:
+
+   ```sh
+   curl -s -o /dev/null -w '%{http_code}\n' \
+     https://admin.hlx.page/ping/navneet-ag/garage-week-2026-winter
+   ```
+
+`fstab.yaml`, `helix-query.yaml` and `paths.json` are retired. Content source and other site settings live in the config service at `tools.aem.live`.
+
+## Create the form
+
+### As a spreadsheet (the normal path)
+
+1. Create a Google Sheet or Excel workbook and rename the first tab to `shared-aem` (only `helix-default` and `shared-aem` are accepted).
+2. One row per field, one column per property: `Name`, `Type`, `Label`, `Placeholder`, `Mandatory`, `Fieldset`, `Options`, `Value`, `Action`.
+   Supported types include every HTML5 input type plus `textarea`, `select`, `fieldset`, checkbox/radio groups, panels and repeatable panels. See [form components](https://experienceleague.adobe.com/en/docs/experience-manager-cloud-service/content/edge-delivery/build-forms/forms-references/form-components).
+3. Add the submit row: `Type` = `submit`, `Label` = button text, `Action` = the spreadsheet URL that should receive submissions (next section), `Value` = the thank-you message (a URL here redirects instead).
+4. Share the workbook with `forms@adobe.com` as **Editor**.
+5. Preview the sheet with the Sidekick and copy its `.json` URL, e.g. `https://main--garage-week-2026-winter--navneet-ag.aem.page/contact-us.json`.
+6. On the page in DA, insert a one-column, two-row table named `Form`, and put that `.json` URL in the second row as a **hyperlink** (plain text is ignored).
+
+The same definition can be kept in the repo – `forms/contact-us.json` is a working example. Committed files are served from the site origin, so a page can link to `/forms/contact-us.json` instead of the Sidekick URL. That is the quickest way to iterate a form in this repo.
+
+### Editing the definition as JSON
+
+A definition is the sheet the pipeline would have produced:
+
+```json
+{
+  ":type": "sheet",
+  ":sheetname": "shared-aem",
+  "total": 2,
+  "offset": 0,
+  "limit": 2,
+  "columns": ["Name", "Type", "Label", "Mandatory"],
+  "data": [
+    { "Name": "email", "Type": "email", "Label": "Work email", "Mandatory": "true" },
+    { "Name": "submit", "Type": "submit", "Label": "Submit", "Action": "<spreadsheet-url>" }
+  ]
+}
+```
+
+## Submit with the Forms Submission Service
+
+The block submits document-based forms with an action type of `spreadsheet` or `aep` to `https://forms.adobe.com/adobe/forms/af/submit/{base64 form path}` – Adobe's hosted Forms Submission Service. No backend is involved, so nothing is deployed from this repo.
+
+1. **Add an `incoming` sheet** to the destination workbook (lowercase, exact). Column headers must match the field `Name` values, minus the submit row.
+2. **Share the workbook with `forms@adobe.com` as Editor** (and allow link access where your platform requires it).
+3. **Put the workbook URL in the `Action` column of the submit row** and publish the form.
+4. **Check the destination** – the service verifies the referrer against the site host (`main--garage-week-2026-winter--navneet-ag.aem.page` / `.aem.live`) and the repository against its allowlist. A 403 usually means the repo is not allowlisted yet, or `forms@adobe.com` has no edit access.
+
+Test the endpoint directly (the form id is `base64("<form path>.json")`):
+
+```sh
+FORM_ID=$(printf '/forms/contact-us.json' | base64)
+curl -i -X POST "https://forms.adobe.com/adobe/forms/af/submit/$FORM_ID" \
+  --header 'Content-Type: application/json' \
+  --header 'x-adobe-routing: tier=live,bucket=main--garage-week-2026-winter--navneet-ag' \
+  --data '{"data":{"name":"Jane Doe","email":"jane@example.com","company":"Example Inc.","message":"Hello"}}'
+```
+
+`201 Created` means the submission was accepted and queued. Data lands in the `incoming` sheet within seconds. Errors are retried and then dead-lettered by the service.
+
+Where submissions go is a property of the form definition, so changing the destination is a content change, not a code change. Email and Adobe Experience Platform are also supported destinations.
+
+## Local development
 
 ```sh
 npm i
+npx -y @adobe/aem-cli up    # http://localhost:3000, serves previewed content
 ```
+
+Add `?nx=main--garage-week-2026-winter--navneet-ag` to a local URL to preview another branch. Untracked pages can be served from a local `content/` folder.
 
 ## Linting
 
 ```sh
-npm run lint
+npm run lint      # eslint + stylelint
+npm run lint:fix
 ```
 
-## Local development
+Bundled form runtime files (`blocks/form/rules/`) are excluded in `.eslintignore`.
 
-1. Create a new repository based on the `aem-boilerplate` template
-1. Add the [AEM Code Sync GitHub App](https://github.com/apps/aem-code-sync) to the repository
-1. Install the [AEM CLI](https://github.com/adobe/helix-cli): `npm install -g @adobe/aem-cli`
-1. Start AEM Proxy: `aem up` (opens your browser at `http://localhost:3000`)
-1. Open the `da-boilerplate` directory in your favorite IDE and start coding :)
+## Pull requests
+
+Every PR needs a preview link for the branch, e.g.
+
+```
+https://{branch}--garage-week-2026-winter--navneet-ag.aem.page/{path}
+```
+
+Merging to `main` ships code; content is published separately from DA.
+
+## References
+
+- [AEM Forms on Edge Delivery Services](https://www.aem.live/developer/forms)
+- [Getting started with document-based forms](https://experienceleague.adobe.com/en/docs/experience-manager-cloud-service/content/edge-delivery/build-forms/getting-started-edge-delivery-services-forms/tutorial)
+- [Forms Submission Service](https://experienceleague.adobe.com/en/docs/experience-manager-cloud-service/content/edge-delivery/build-forms/forms-submission-service)
+- [AEM documentation](https://www.aem.live/docs/)

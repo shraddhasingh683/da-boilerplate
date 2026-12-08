@@ -1,0 +1,43 @@
+{
+  ":type": "sheet",
+  ":sheetname": "shared-aem",
+  "total": 5,
+  "offset": 0,
+  "limit": 5,
+  "columns": ["Name", "Type", "Label", "Placeholder", "Mandatory", "Value", "Action"],
+  "data": [
+    {
+      "Name": "name",
+      "Type": "text",
+      "Label": "Full name",
+      "Placeholder": "Jane Doe",
+      "Mandatory": "true"
+    },
+    {
+      "Name": "email",
+      "Type": "email",
+      "Label": "Work email",
+      "Placeholder": "jane@example.com",
+      "Mandatory": "true"
+    },
+    {
+      "Name": "company",
+      "Type": "text",
+      "Label": "Company",
+      "Placeholder": "Example Inc."
+    },
+    {
+      "Name": "message",
+      "Type": "textarea",
+      "Label": "How can we help?",
+      "Mandatory": "true"
+    },
+    {
+      "Name": "submit",
+      "Type": "submit",
+      "Label": "Submit",
+      "Value": "Thank you for your submission.",
+      "Action": "REPLACE_WITH_SPREADSHEET_URL"
+    }
+  ]
+}

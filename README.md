@@ -105,6 +105,17 @@ curl -i -X POST "https://forms.adobe.com/adobe/forms/af/submit/$FORM_ID" \
 
 Where submissions go is a property of the form definition, so changing the destination is a content change, not a code change. Email and Adobe Experience Platform are also supported destinations.
 
+### Reading the error
+
+The service returns the reason in the `x-error` response header. Two seen while building this site:
+
+| `x-error` | Cause |
+|---|---|
+| `No submit definition sheets found for <url>` | The submit row's `Action` is empty or not a URL. It must be the spreadsheet link. |
+| `Google API error - [404] Requested entity was not found` | The URL is a sheet the service cannot open: wrong ID, or `forms@adobe.com` has no edit access. |
+
+A form submitted from the `.aem.page` preview reads the JSON from that same preview host, so the form definition has to be previewed before a submission can resolve it.
+
 ## Local development
 
 ```sh

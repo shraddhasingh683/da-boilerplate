@@ -82,6 +82,23 @@ A definition is the sheet the pipeline would have produced:
 }
 ```
 
+## Forms Manager and Form Editor (DA apps)
+
+Two Experience Workspace apps for authoring forms as structured-content documents live in `tools/apps/`:
+
+| App | Open it at |
+|---|---|
+| Forms Manager (lists every form on the site) | `https://da.live/app/navneet-ag/garage-week-2026-winter/tools/apps/formsmanager/formsmanager` |
+| Form Editor (edit one form) | `https://da.live/app/navneet-ag/garage-week-2026-winter/tools/apps/formeditor/formeditor?path=%2Fforms%2Fcontact-us` |
+
+They are also in the editor's **Prepare** menu, through the `prepare` sheet of the site config (`https://da.live/config#/navneet-ag/garage-week-2026-winter`).
+
+The apps must be served from the site they edit. They read `org` and `site` from the host they run on, and the manager links to the editor under `/app/{org}/{site}/tools/apps/...`. That is why they are vendored here rather than linked from another repo.
+
+- Source: `sakshi-arora1/datest-ue` at commit `d9ce130`. It is a work in progress and is expected to move to the forms team's repo, so treat this copy as a snapshot and re-sync from there.
+- The editor also needs the root-level `component-*.json` catalog files and the `blocks/form` runtime. All are in this repo.
+- They work on `adaptive-form` documents (`/forms/<name>.html`), not on the sheet-based definition in `forms/contact-us.json`. The two models are separate. Only the sheet is read by the Forms Submission Service as described below.
+
 ## Submit with the Forms Submission Service
 
 The block submits document-based forms with an action type of `spreadsheet` or `aep` to `https://forms.adobe.com/adobe/forms/af/submit/{base64 form path}` – Adobe's hosted Forms Submission Service. No backend is involved, so nothing is deployed from this repo.

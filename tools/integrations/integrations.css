@@ -1,18 +1,45 @@
+@font-face {
+  font-family: adobe-clean;
+  src: url("https://da.live/nx2/styles/fonts/adobe-clean-regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: adobe-clean;
+  src: url("https://da.live/nx2/styles/fonts/adobe-clean-bold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 .forms-integrations,
 .forms-integrations * {
   box-sizing: border-box;
 }
 
 .forms-integrations {
+  --integration-surface: #fff;
+  --integration-background: #f8f8f8;
+  --integration-border: #dadada;
+  --integration-text: #292929;
+  --integration-secondary: #505050;
+  --integration-muted: #717171;
+  --integration-accent: #3b63fb;
+  --integration-accent-hover: #274dea;
+
   margin: 0;
-  background: #f5f5f5;
-  color: #292929;
-  font: 16px / 1.5 system-ui, sans-serif;
+  background: var(--integration-surface);
+  color: var(--integration-text);
+  color-scheme: light;
+  font: 16px / 1.5 "Adobe Clean", adobe-clean, "Trebuchet MS", sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 .forms-integrations main {
-  max-width: 1120px;
-  padding: 24px;
+  max-width: 1264px;
+  padding: 40px 32px 64px;
   margin: 0 auto;
 }
 
@@ -22,36 +49,47 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid #ccc;
+  margin-bottom: 24px;
 }
 
 .forms-integrations h1,
 .forms-integrations h2 {
   margin: 0;
-  font-weight: 500;
+  font-weight: 700;
+  line-height: 1.3;
   overflow-wrap: anywhere;
 }
 
 .forms-integrations h1 {
-  font-size: clamp(24px, 4vw, 32px);
+  font-size: 28px;
+}
+
+.forms-integrations h2 {
+  font-size: 22px;
 }
 
 .forms-integrations a {
-  color: #0756bf;
+  color: var(--integration-accent);
+  text-underline-offset: 3px;
+}
+
+.forms-integrations a:hover {
+  color: var(--integration-accent-hover);
 }
 
 .forms-integrations :focus-visible {
-  outline: 3px solid #0756bf;
+  outline: 2px solid var(--integration-accent);
   outline-offset: 3px;
 }
 
 .forms-integrations .skip-link {
   position: absolute;
+  z-index: 1;
   top: -100px;
   left: 16px;
   padding: 12px;
-  background: #fff;
+  border-radius: 8px;
+  background: var(--integration-surface);
 }
 
 .forms-integrations .skip-link:focus {
@@ -60,16 +98,39 @@
 
 .forms-integrations .preview-notice,
 .forms-integrations .contract-notice {
-  padding: 16px;
-  border-left: 3px solid #1473e6;
-  background: #edf5ff;
+  padding: 16px 20px;
+  border: 1px solid #cbe2fe;
+  border-radius: 8px;
+  background: #f5f9ff;
+  color: var(--integration-secondary);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.forms-integrations .preview-notice {
+  margin: 0 0 16px;
+}
+
+.forms-integrations .contract-notice {
+  margin: 16px 0;
+}
+
+.forms-integrations [data-da-context] {
+  padding-bottom: 24px;
+  margin: 0 0 32px;
+  border-bottom: 1px solid #e9e9e9;
+  color: var(--integration-secondary);
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
 .forms-integrations .integration-catalog {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
+}
+
+.forms-integrations [data-integrations-content] > h2 + .integration-catalog {
   margin-top: 24px;
 }
 
@@ -77,37 +138,100 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
   padding: 24px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  background: #fff;
+  border: 1px solid var(--integration-border);
+  border-radius: 16px;
+  background: var(--integration-surface);
+}
+
+.forms-integrations .integration-card:hover,
+.forms-integrations .integration-card:focus-within {
+  border-color: #8f8f8f;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%), 0 1px 4px rgb(0 0 0 / 4%);
+}
+
+.forms-integrations .integration-card h2 {
+  font-size: 20px;
 }
 
 .forms-integrations .integration-card p {
   margin: 0;
-}
-
-.forms-integrations .integration-card a {
-  margin-top: auto;
-}
-
-.forms-integrations .configuration-form {
-  max-width: 640px;
-  margin-top: 24px;
-}
-
-.forms-integrations [data-da-context] {
+  color: var(--integration-secondary);
   overflow-wrap: anywhere;
 }
 
+.forms-integrations .integration-card a {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  justify-content: center;
+  min-height: 32px;
+  padding: 5px 16px;
+  margin-top: auto;
+  border-radius: 999px;
+  background: var(--integration-accent);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.forms-integrations .integration-card a:hover {
+  background: var(--integration-accent-hover);
+}
+
+.forms-integrations .app-header a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 16px;
+  border: 2px solid var(--integration-border);
+  border-radius: 999px;
+  color: var(--integration-text);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.forms-integrations .app-header a:hover {
+  border-color: var(--integration-text);
+  background: var(--integration-background);
+}
+
+.forms-integrations .configuration-form {
+  max-width: 720px;
+  padding: 24px;
+  margin-top: 24px;
+  border: 1px solid #e9e9e9;
+  border-radius: 16px;
+  background: var(--integration-background);
+}
+
+.forms-integrations .configuration-form > [role="status"] {
+  padding-top: 20px;
+  margin: 24px 0 0;
+  border-top: 1px solid var(--integration-border);
+  color: var(--integration-secondary);
+  font-size: 14px;
+}
+
 .forms-integrations input[readonly] {
-  background: #f5f5f5;
+  background: #f3f3f3;
+  color: var(--integration-secondary);
 }
 
 .forms-integrations .existing-connections {
-  padding: 16px 16px 16px 32px;
-  border: 1px solid #ccc;
-  background: #fff;
+  padding: 16px 16px 16px 36px;
+  border: 1px solid var(--integration-border);
+  border-radius: 8px;
+  background: var(--integration-surface);
+  overflow-wrap: anywhere;
+}
+
+.forms-integrations .existing-connections li + li {
+  margin-top: 8px;
 }
 
 .forms-integrations .configuration-field {
@@ -117,7 +241,8 @@
 .forms-integrations label {
   display: block;
   margin-bottom: 6px;
-  font-weight: 600;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .forms-integrations input,
@@ -125,34 +250,67 @@
   width: 100%;
   min-width: 0;
   min-height: 40px;
-  padding: 8px;
-  border: 1px solid #767676;
-  border-radius: 4px;
+  padding: 8px 12px;
+  border: 1px solid #8f8f8f;
+  border-radius: 8px;
+  background: var(--integration-surface);
+  color: var(--integration-text);
   font: inherit;
+}
+
+.forms-integrations input:not(:disabled):hover,
+.forms-integrations select:not(:disabled):hover {
+  border-color: var(--integration-text);
+}
+
+.forms-integrations input:not(:disabled):focus-visible,
+.forms-integrations select:not(:disabled):focus-visible {
+  border-color: var(--integration-accent);
 }
 
 .forms-integrations .field-help {
   margin: 6px 0 0;
-  color: #555;
+  color: var(--integration-secondary);
   font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 .forms-integrations .configuration-actions {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
+  padding-top: 8px;
 }
 
 .forms-integrations button {
   min-height: 40px;
   padding: 8px 20px;
-  border: 1px solid #aaa;
-  border-radius: 24px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   font: inherit;
+  font-size: 14px;
+  font-weight: 700;
 }
 
 .forms-integrations :disabled {
-  background: #e8e8e8;
-  color: #626262;
+  border-color: #e1e1e1;
+  background: #e9e9e9;
+  color: var(--integration-muted);
   cursor: not-allowed;
+}
+
+@media (width <= 640px) {
+  .forms-integrations main {
+    padding: 24px 16px 40px;
+  }
+
+  .forms-integrations .integration-catalog {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .forms-integrations .integration-card,
+  .forms-integrations .configuration-form {
+    padding: 20px;
+  }
 }

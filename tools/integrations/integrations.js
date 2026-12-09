@@ -56,6 +56,7 @@ function renderField(field) {
 }
 
 function renderConfiguration(integration, root) {
+  root.classList.add('configuration-view');
   root.append(element('h2', `${integration.title} Configuration`));
   if (integration.pending) {
     root.append(element('p', integration.pending, 'contract-notice'));

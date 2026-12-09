@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Integrations</title>
+    <meta name="forms-integrations-api" content="">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./integrations/integrations.css">
+    <script type="module" src="https://da.live/nx/utils/sdk.js"></script>
+    <script type="module" src="./integrations/integrations.js"></script>
+  </head>
+  <body class="forms-integrations">
+    <a class="skip-link" href="#integrations-main">Skip to integrations</a>
+    <main id="integrations-main">
+      <header class="app-header">
+        <h1>Integrations</h1>
+        <a href="./integrations.html" data-back hidden>Back to integrations</a>
+      </header>
+      <p class="preview-notice" id="preview-notice" role="status">
+        Authoring setup only. Cloud configuration lookup and saving require the protected
+        connection service. Secret entry, Connect, and Save remain disabled in this phase.
+        Do not enter real credentials. Values are not saved or sent.
+      </p>
+      <p data-da-context role="status">Open this app from DA Tools &gt; Your apps &gt; Integrations to use your site context.</p>
+      <div data-integrations-content></div>
+      <noscript>JavaScript is required to explore integration configurations.</noscript>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,158 @@
+.forms-integrations,
+.forms-integrations * {
+  box-sizing: border-box;
+}
+
+.forms-integrations {
+  margin: 0;
+  background: #f5f5f5;
+  color: #292929;
+  font: 16px / 1.5 system-ui, sans-serif;
+}
+
+.forms-integrations main {
+  max-width: 1120px;
+  padding: 24px;
+  margin: 0 auto;
+}
+
+.forms-integrations .app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ccc;
+}
+
+.forms-integrations h1,
+.forms-integrations h2 {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.forms-integrations h1 {
+  font-size: clamp(24px, 4vw, 32px);
+}
+
+.forms-integrations a {
+  color: #0756bf;
+}
+
+.forms-integrations :focus-visible {
+  outline: 3px solid #0756bf;
+  outline-offset: 3px;
+}
+
+.forms-integrations .skip-link {
+  position: absolute;
+  top: -100px;
+  left: 16px;
+  padding: 12px;
+  background: #fff;
+}
+
+.forms-integrations .skip-link:focus {
+  top: 0;
+}
+
+.forms-integrations .preview-notice,
+.forms-integrations .contract-notice {
+  padding: 16px;
+  border-left: 3px solid #1473e6;
+  background: #edf5ff;
+  overflow-wrap: anywhere;
+}
+
+.forms-integrations .integration-catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 24px;
+  margin-top: 24px;
+}
+
+.forms-integrations .integration-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.forms-integrations .integration-card p {
+  margin: 0;
+}
+
+.forms-integrations .integration-card a {
+  margin-top: auto;
+}
+
+.forms-integrations .configuration-form {
+  max-width: 640px;
+  margin-top: 24px;
+}
+
+.forms-integrations [data-da-context] {
+  overflow-wrap: anywhere;
+}
+
+.forms-integrations input[readonly] {
+  background: #f5f5f5;
+}
+
+.forms-integrations .existing-connections {
+  padding: 16px 16px 16px 32px;
+  border: 1px solid #ccc;
+  background: #fff;
+}
+
+.forms-integrations .configuration-field {
+  margin-bottom: 24px;
+}
+
+.forms-integrations label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.forms-integrations input,
+.forms-integrations select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  padding: 8px;
+  border: 1px solid #767676;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.forms-integrations .field-help {
+  margin: 6px 0 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.forms-integrations .configuration-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.forms-integrations button {
+  min-height: 40px;
+  padding: 8px 20px;
+  border: 1px solid #aaa;
+  border-radius: 24px;
+  font: inherit;
+}
+
+.forms-integrations :disabled {
+  background: #e8e8e8;
+  color: #626262;
+  cursor: not-allowed;
+}

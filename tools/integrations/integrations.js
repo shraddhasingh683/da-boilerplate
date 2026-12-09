@@ -15,7 +15,9 @@ function renderCatalog(items, root) {
     const card = element('article', '', 'integration-card');
     card.append(element('h2', integration.title), element('p', integration.description));
     const link = element('a', integration.connectLabel || `Connect to ${integration.title}`);
-    link.href = `?provider=${encodeURIComponent(integration.id)}`;
+    link.href = integration.id === 'aep' ? './integrations/aep'
+      : `?provider=${encodeURIComponent(integration.id)}`;
+    if (integration.id === 'aep') link.dataset.provider = integration.id;
     card.append(link);
     catalog.append(card);
   });
@@ -130,6 +132,17 @@ async function loadSite(integration, status) {
       return;
     }
     const { org, repo } = host.context;
+    const appUrl = `https://da.live/app/${org}/${repo}/tools/integrations`;
+    const aepLink = document.querySelector('[data-provider="aep"]');
+    if (aepLink) {
+      aepLink.href = `${appUrl}/aep`;
+      aepLink.target = '_top';
+    }
+    const backLink = document.querySelector('[data-back]');
+    if (document.querySelector('meta[name="forms-integrations-provider"]') && backLink) {
+      backLink.href = appUrl;
+      backLink.target = '_top';
+    }
     contextStatus.replaceChildren(document.createTextNode(`DA site: ${org}/${repo}. `));
     const appsLink = element('a', 'Your apps');
     appsLink.href = `https://da.live/apps#/${org}/${repo}`;
@@ -162,7 +175,8 @@ async function loadSite(integration, status) {
 
 const root = document.querySelector('[data-integrations-content]');
 if (root) {
-  const provider = new URLSearchParams(window.location.search).get('provider');
+  const provider = document.querySelector('meta[name="forms-integrations-provider"]')?.content
+    || new URLSearchParams(window.location.search).get('provider');
   if (!provider) {
     renderCatalog(integrations.filter((integration) => !integration.parent), root);
     loadSite();

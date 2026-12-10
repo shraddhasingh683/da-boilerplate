@@ -1,6 +1,7 @@
 import { getConfigurationFields, getIntegration, integrations } from './configuration-fields.js';
 import connectDAHost from './da-host.js';
 import { ConnectionError, listConnections } from './connections.js';
+import enableAEPAuthoring from './aep-authoring.js';
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -155,6 +156,7 @@ async function loadSite(integration, status) {
     const connections = await listConnections(host, integration.id, apiUrl);
     if (!connections.length) {
       status.textContent = `No ${integration.title} cloud configuration exists for this site. Connection creation is not enabled in this phase.`;
+      if (integration.id === 'aep') await enableAEPAuthoring(status, host, apiUrl);
       return;
     }
     status.textContent = 'Existing cloud configurations are listed below. No configuration was changed.';
@@ -163,6 +165,7 @@ async function loadSite(integration, status) {
       list.append(element('li', `${connection.name} (${connection.status})`));
     });
     status.after(list);
+    if (integration.id === 'aep') await enableAEPAuthoring(status, host, apiUrl);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to initialize Integrations.';
     if (status) {

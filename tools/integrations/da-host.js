@@ -17,7 +17,15 @@ export default async function connectDAHost() {
     }
     return {
       context: { org, repo },
-      fetch: (url, options) => sdk.actions.daFetch(url, options),
+      // daFetch attaches the current IMS token and receives host token refreshes.
+      fetch: (url, options) => sdk.actions.daFetch(url, {
+        ...options,
+        credentials: 'omit',
+        redirect: 'error',
+      }),
+      returnToCatalog: typeof sdk.actions.setHref === 'function'
+        ? () => sdk.actions.setHref(`https://da.live/app/${org}/${repo}/tools/integrations`)
+        : undefined,
     };
   } finally {
     window.clearTimeout(timer);

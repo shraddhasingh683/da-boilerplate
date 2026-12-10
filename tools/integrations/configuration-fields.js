@@ -70,8 +70,10 @@ export const integrations = [
     description: 'Explore AEP connection and sandbox settings separately from form schema and dataset settings.',
     note: 'Uses server-to-server OAuth through Adobe IMS, not a browser consent flow. OAuth scopes are supplied automatically by the connection service. Connect validates credentials and discovers sandboxes. XDM Schema and Dataset are selected for each form.',
     fields: [
-      { name: 'title', label: 'Title', required: true },
-      name,
+      {
+        ...name,
+        help: 'Use lowercase letters, numbers, and hyphens, for example customer-aep-dev.',
+      },
       clientId,
       clientSecret,
       {

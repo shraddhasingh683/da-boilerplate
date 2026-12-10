@@ -50,7 +50,6 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   };
   field('name').pattern = '[a-z0-9][a-z0-9\\-]*';
   field('name').maxLength = 100;
-  field('title').maxLength = 200;
   field('clientId').maxLength = 256;
   field('clientSecret').maxLength = 4096;
   field('platformUrl').value = 'https://platform.adobe.io';
@@ -96,7 +95,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       });
       verified = sandboxes.length > 0;
       status.textContent = verified
-        ? 'Connected. Select a sandbox and complete Title and Configuration Name to enable Save.'
+        ? 'Connected. Select a sandbox and complete Configuration Name to enable Save.'
         : 'No active, accessible AEP sandbox was found. Nothing has been saved.';
     } catch (error) {
       showError(error);
@@ -115,7 +114,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     try {
       const connection = await createAEPConnection(host, apiUrl, {
         ...credentials(),
-        title: field('title').value.trim(),
+        title: field('name').value.trim(),
         name: field('name').value.trim(),
         sandbox_name: sandbox.value,
       }, saveKey);

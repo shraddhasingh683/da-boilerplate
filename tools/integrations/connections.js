@@ -1,7 +1,11 @@
 export class ConnectionError extends Error {
   constructor(reason) {
     const messages = {
-      unavailable: 'The protected connection service is not configured or is unavailable. Configuration lookup and saving are not enabled yet.',
+      unavailable: 'The connection service is unavailable. Check the configured Collector endpoint and deployment.',
+      notConfigured: 'The connection API URL is missing from this app configuration.',
+      endpointUnavailable: 'The configured Collector endpoint does not expose this connection API. Deploy /integrations/v1 before using this URL.',
+      storageNotConfigured: 'Collector connection storage is not configured. Configure its AWS region and connections table; no configuration was saved.',
+      serviceNotConfigured: 'Collector rejected its integrations configuration. Check the deployed service settings.',
       unauthorized: 'Your session has expired. Sign in to DA and reopen Integrations.',
       forbidden: 'You do not have permission to manage connections for this organization and site.',
       invalid: 'Unable to load cloud configurations. No configuration was created or changed.',
@@ -17,7 +21,7 @@ export class ConnectionError extends Error {
 }
 
 function connectionAPI(apiUrl) {
-  if (!apiUrl) throw new ConnectionError('unavailable');
+  if (!apiUrl) throw new ConnectionError('notConfigured');
   let base;
   try {
     base = new URL(apiUrl);
@@ -32,6 +36,39 @@ function connectionAPI(apiUrl) {
     throw new ConnectionError('invalid');
   }
   return base;
+}
+
+async function fetchConnection(host, url, options) {
+  const reason = ['localhost.corp.adobe.com', 'localhost', '127.0.0.1', '[::1]']
+    .includes(new URL(url).hostname) ? 'localRequestUnavailable' : 'requestUnavailable';
+  let response;
+  try {
+    response = await host.fetch(url, options);
+  } catch {
+    throw new ConnectionError(reason);
+  }
+  if (response.status === 500 && /failed to fetch|networkerror|load failed/i.test(response.statusText)) {
+    throw new ConnectionError(reason);
+  }
+  return response;
+}
+
+async function serviceError(response, fallback) {
+  if (response.status === 503) {
+    let body;
+    try {
+      body = await response.json();
+    } catch {
+      return new ConnectionError(fallback);
+    }
+    if (body?.error?.code === 'connection_storage_not_configured') {
+      return new ConnectionError('storageNotConfigured');
+    }
+    if (body?.error?.code === 'integrations_not_configured') {
+      return new ConnectionError('serviceNotConfigured');
+    }
+  }
+  return new ConnectionError(fallback);
 }
 
 export async function listConnections(host, provider, apiUrl) {
@@ -52,13 +89,15 @@ export async function listConnections(host, provider, apiUrl) {
   const signal = AbortSignal.timeout(25000);
   for (let page = 0; page < 100; page += 1) {
     // eslint-disable-next-line no-await-in-loop
-    const response = await host.fetch(url.href, { method: 'GET', cache: 'no-store', signal });
+    const response = await fetchConnection(host, url.href, { method: 'GET', cache: 'no-store', signal });
     if (response.status !== 200) {
       let reason = 'invalid';
       if (response.status === 401) reason = 'unauthorized';
       else if (response.status === 403) reason = 'forbidden';
-      else if ([404, 405, 500, 502, 503].includes(response.status)) reason = 'unavailable';
-      throw new ConnectionError(reason);
+      else if ([404, 405].includes(response.status)) reason = 'endpointUnavailable';
+      else if ([500, 502, 503].includes(response.status)) reason = 'unavailable';
+      // eslint-disable-next-line no-await-in-loop
+      throw await serviceError(response, reason);
     }
     // eslint-disable-next-line no-await-in-loop
     const body = await response.json();
@@ -86,8 +125,6 @@ export async function listConnections(host, provider, apiUrl) {
 async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
-  const unavailableReason = ['localhost.corp.adobe.com', 'localhost', '127.0.0.1', '[::1]']
-    .includes(base.hostname) ? 'localRequestUnavailable' : 'requestUnavailable';
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
     throw new ConnectionError('invalid');
@@ -107,24 +144,18 @@ async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey
   options.body = JSON.stringify({
     daOrg: org, daRepo: repo, provider: 'aep', cloudConfig,
   });
-  let response;
-  try {
-    response = await host.fetch(url.href, options);
-  } catch {
-    throw new ConnectionError(unavailableReason);
-  }
-  if (response.status === 500 && /failed to fetch|networkerror|load failed/i.test(response.statusText)) {
-    throw new ConnectionError(unavailableReason);
-  }
+  const response = await fetchConnection(host, url.href, options);
   if (![200, 201].includes(response.status)) {
     const reason = {
       401: 'unauthorized',
       403: 'forbidden',
+      404: 'endpointUnavailable',
+      405: 'endpointUnavailable',
       409: 'conflict',
       422: 'credentials',
     }[response.status];
     const unavailable = response.status >= 500 || [404, 405, 429].includes(response.status);
-    throw new ConnectionError(reason || (unavailable
+    throw await serviceError(response, reason || (unavailable
       ? 'requestUnavailable' : 'requestInvalid'));
   }
   try {

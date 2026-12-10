@@ -31,11 +31,10 @@ function connectionAPI(apiUrl) {
   const configuredUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
   const production = 'https://forms.adobe.com/adobe/forms/integrations/v1';
   if (base.protocol !== 'https:' || base.username || base.password || base.search || base.hash
-    || !base.pathname.endsWith('/integrations/v1')
-    || (base.href !== production && base.href !== configuredUrl)) {
+    || (base.href !== production && apiUrl !== configuredUrl)) {
     throw new ConnectionError('invalid');
   }
-  return base;
+  return base.href.replace(/\/integrations\/v1\/?$/, '').replace(/\/$/, '');
 }
 
 async function fetchConnection(host, url, options) {
@@ -79,7 +78,7 @@ export async function listConnections(host, provider, apiUrl) {
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
     throw new ConnectionError('invalid');
   }
-  const url = new URL(`${base.href}/connections`);
+  const url = new URL(`${base}/integrations/v1/connections`);
   url.search = new URLSearchParams({
     daOrg: org, daRepo: repo, provider, limit: '100',
   }).toString();
@@ -131,7 +130,9 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
     throw new ConnectionError('invalid');
   }
   const base = connectionAPI(apiUrl);
-  const url = `${base.href}/connections/${provider}/${encodeURIComponent(org)}/${encodeURIComponent(repo)}${action ? `/${action}` : ''}`;
+  const prefix = ['aep', 'marketo'].includes(provider)
+    ? `/connections/${provider}config` : `/integrations/v1/connections/${provider}`;
+  const url = `${base}${prefix}/${encodeURIComponent(org)}/${encodeURIComponent(repo)}${action ? `/${action}` : ''}`;
   const response = await fetchConnection(host, url, {
     method: action ? 'POST' : 'GET',
     cache: 'no-store',

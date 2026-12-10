@@ -2,6 +2,43 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { getConfigurationFields, getIntegration } from '../tools/integrations/configuration-fields.js';
+import { cloudRequest, listConnections } from '../tools/integrations/connections.js';
+
+[
+  'https://collector.example',
+  'https://collector.example/vega/forms-collector/1.10.2',
+  'https://collector.example/vega/forms-collector/1.10.2/integrations/v1',
+].forEach((apiUrl) => {
+  test(`configured Collector root preserves isolated management paths: ${apiUrl}`, async (t) => {
+    const previousDocument = global.document;
+    global.document = { querySelector: () => ({ content: apiUrl }) };
+    t.after(() => {
+      if (previousDocument === undefined) delete global.document;
+      else global.document = previousDocument;
+    });
+    const paths = [];
+    const host = {
+      context: { org: 'test-org', repo: 'test-site' },
+      fetch: async (url) => {
+        paths.push(new URL(url).pathname);
+        return new Response(JSON.stringify(url.includes('?') ? { connections: [] } : []));
+      },
+    };
+    await cloudRequest(host, apiUrl, 'aep', '');
+    await cloudRequest(host, apiUrl, 'marketo', '');
+    await listConnections(host, 'aep', apiUrl);
+    const root = new URL(apiUrl).pathname.replace(/\/integrations\/v1$/, '').replace(/\/$/, '');
+    assert.deepEqual(paths, [
+      `${root}/connections/aepconfig/test-org/test-site`,
+      `${root}/connections/marketoconfig/test-org/test-site`,
+      `${root}/integrations/v1/connections`,
+    ]);
+    await assert.rejects(cloudRequest(host, 'https://unconfigured.example', 'aep', ''), {
+      reason: 'invalid',
+    });
+    assert.equal(paths.length, 3);
+  });
+});
 
 test('switching REST authentication replaces credentials rather than mixing modes', () => {
   const oauth = getConfigurationFields('rest', 'OAuth 2.0');

@@ -9,6 +9,7 @@ export class ConnectionError extends Error {
       conflict: 'This save key was already used with different configuration. Change the configuration before starting a new save.',
       requestUnavailable: 'The connection service is unavailable. If saving, retry without changing the values.',
       requestInvalid: 'The service returned an unexpected response. If saving, retry without changing the values.',
+      localNetworkBlocked: 'DA is blocking this iframe from reaching localhost Collector. The DA host must delegate localhost network access, or use a hosted HTTPS Collector endpoint. No credentials were sent and nothing was saved.',
     };
     super(messages[reason] || messages.invalid);
     this.reason = reason;
@@ -33,9 +34,21 @@ function connectionAPI(apiUrl) {
   return base;
 }
 
+function checkLocalNetworkAccess(base) {
+  if (!['localhost.corp.adobe.com', 'localhost', '127.0.0.1', '[::1]'].includes(base.hostname)) return;
+  const policy = document.permissionsPolicy || document.featurePolicy;
+  const supported = policy?.features?.() || [];
+  const feature = ['loopback-network', 'local-network-access', 'local-network']
+    .find((name) => supported.includes(name));
+  if (feature && !policy.allowsFeature(feature)) {
+    throw new ConnectionError('localNetworkBlocked');
+  }
+}
+
 export async function listConnections(host, provider, apiUrl) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
+  checkLocalNetworkAccess(base);
   if (!['aep', 'marketo', 'rest'].includes(provider)) throw new ConnectionError('invalid');
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
@@ -85,31 +98,26 @@ export async function listConnections(host, provider, apiUrl) {
 async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
+  checkLocalNetworkAccess(base);
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
     throw new ConnectionError('invalid');
   }
   const url = new URL(`${base.href}${path}`);
   const options = {
-    method: cloudConfig === undefined ? 'GET' : 'POST',
+    method: 'POST',
     cache: 'no-store',
     credentials: 'omit',
     redirect: 'error',
     signal: AbortSignal.timeout(25000),
   };
-  if (cloudConfig === undefined) {
-    url.search = new URLSearchParams({
-      daOrg: org, daRepo: repo, provider: 'aep', limit: '1',
-    }).toString();
-  } else {
-    options.headers = {
-      'Content-Type': 'application/json',
-      ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-    };
-    options.body = JSON.stringify({
-      daOrg: org, daRepo: repo, provider: 'aep', cloudConfig,
-    });
-  }
+  options.headers = {
+    'Content-Type': 'application/json',
+    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+  };
+  options.body = JSON.stringify({
+    daOrg: org, daRepo: repo, provider: 'aep', cloudConfig,
+  });
   let response;
   try {
     response = await host.fetch(url.href, options);
@@ -132,14 +140,6 @@ async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey
   } catch {
     throw new ConnectionError('requestInvalid');
   }
-}
-
-export async function getAEPConnectionAccess(host, apiUrl) {
-  const body = await connectionRequest(host, apiUrl, '/connections');
-  if (typeof body?.permissions?.manageConnections !== 'boolean') {
-    throw new ConnectionError('requestInvalid');
-  }
-  return { canManage: body.permissions.manageConnections };
 }
 
 export async function validateAEPConnection(host, apiUrl, cloudConfig) {

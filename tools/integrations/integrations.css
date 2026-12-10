@@ -318,6 +318,16 @@
   font-weight: 700;
 }
 
+.forms-integrations button:not(:disabled) {
+  background: var(--integration-brand);
+  color: #fff;
+  cursor: pointer;
+}
+
+.forms-integrations button:not(:disabled):hover {
+  background: var(--integration-brand-hover);
+}
+
 .forms-integrations :disabled {
   border-color: #e1e1e1;
   background: #e9e9e9;

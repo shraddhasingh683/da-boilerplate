@@ -1,13 +1,8 @@
 import {
-  ConnectionError, createAEPConnection, getAEPConnectionAccess, validateAEPConnection,
+  ConnectionError, createAEPConnection, validateAEPConnection,
 } from './connections.js';
 
-export default async function enableAEPAuthoring(status, host, apiUrl) {
-  const { canManage } = await getAEPConnectionAccess(host, apiUrl);
-  if (!canManage) {
-    status.textContent = 'Read-only access. Managing connections requires write permission for this DA site configuration.';
-    return;
-  }
+export default function enableAEPAuthoring(status, host, apiUrl) {
   const form = status.closest('form');
   const field = (name) => form.elements.namedItem(name);
   const credentialFields = ['clientId', 'clientSecret', 'orgId'].map(field);
@@ -25,11 +20,13 @@ export default async function enableAEPAuthoring(status, host, apiUrl) {
   let saved = false;
   let saveKey;
   let credentialRevision = 0;
-  let denied = false;
+  const missingCredentials = () => credentialFields
+    .filter((input) => !input.value.trim() || !input.validity.valid);
   const update = () => {
-    controls.forEach((control) => { control.disabled = busy || saved || denied; });
-    sandbox.disabled = busy || saved || denied || !verified;
-    save.disabled = busy || saved || denied || !verified || !sandbox.value;
+    controls.forEach((control) => { control.disabled = busy || saved; });
+    connect.disabled = busy || saved || missingCredentials().length > 0;
+    sandbox.disabled = busy || saved || !verified;
+    save.disabled = busy || saved || !verified || !sandbox.value || !form.checkValidity();
   };
   const resetSandboxes = () => {
     const option = document.createElement('option');
@@ -45,14 +42,13 @@ export default async function enableAEPAuthoring(status, host, apiUrl) {
   });
   const showError = (error) => {
     if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
-      denied = true;
       verified = false;
       field('clientSecret').value = '';
     }
     status.textContent = error instanceof ConnectionError
       ? error.message : 'The connection request failed. If saving, retry without changing values.';
   };
-  field('name').pattern = '[a-z0-9][a-z0-9-]*';
+  field('name').pattern = '[a-z0-9][a-z0-9\\-]*';
   field('name').maxLength = 100;
   field('title').maxLength = 200;
   field('clientId').maxLength = 256;
@@ -62,15 +58,18 @@ export default async function enableAEPAuthoring(status, host, apiUrl) {
   save.textContent = host.returnToCatalog ? 'Save & Close' : 'Save connection';
   resetSandboxes();
   update();
-  document.querySelector('#preview-notice').textContent = 'AEP connection management is enabled for your session. Credentials are sent to the protected connection service and stored server-side. Never share them or enter them into an untrusted app.';
-  status.textContent = 'Enter the customer AEP credentials, then Connect to discover accessible sandboxes.';
+  document.querySelector('#preview-notice').textContent = 'Connect checks your DA permissions, validates AEP credentials server-side, and discovers sandboxes. Credentials are sent only when you choose Connect or Save, and stored only when you save.';
+  status.textContent = 'Enter Client ID, Client Secret, and IMS Org ID to enable Connect.';
 
   form.addEventListener('input', (event) => {
     saveKey = undefined;
     if (credentialFields.includes(event.target)) {
       credentialRevision += 1;
       resetSandboxes();
-      status.textContent = 'Credentials changed. Connect again before saving.';
+      const missing = missingCredentials();
+      status.textContent = missing.length
+        ? `Complete ${missing.map((input) => input.labels[0].textContent.replace(/\s*\*$/, '')).join(', ')} to enable Connect.`
+        : 'Ready to Connect. Choose Connect to check permissions and discover AEP sandboxes.';
     }
     update();
   });
@@ -97,7 +96,7 @@ export default async function enableAEPAuthoring(status, host, apiUrl) {
       });
       verified = sandboxes.length > 0;
       status.textContent = verified
-        ? 'Connected. Select a sandbox, then save the connection.'
+        ? 'Connected. Select a sandbox and complete Title and Configuration Name to enable Save.'
         : 'No active, accessible AEP sandbox was found. Nothing has been saved.';
     } catch (error) {
       showError(error);
@@ -140,6 +139,7 @@ export default async function enableAEPAuthoring(status, host, apiUrl) {
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (!save.disabled) save.click();
+    else if (!connect.disabled) connect.click();
   });
   window.addEventListener('pagehide', () => {
     credentialRevision += 1;

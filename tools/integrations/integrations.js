@@ -122,7 +122,9 @@ function renderConfiguration(integration, root) {
   status.setAttribute('role', 'status');
   form.addEventListener('submit', (event) => {
     event.preventDefault();
-    status.textContent = 'Configuration was not saved. An authenticated connection backend is required.';
+    if (integration.id !== 'aep') {
+      status.textContent = 'Configuration was not saved. An authenticated connection backend is required.';
+    }
   });
   form.append(actions, status);
   root.append(form);
@@ -131,6 +133,7 @@ function renderConfiguration(integration, root) {
 
 async function loadSite(integration, status) {
   const contextStatus = document.querySelector('[data-da-context]');
+  let lookupStatus = status;
   try {
     const host = await connectDAHost();
     if (!host) {
@@ -157,25 +160,29 @@ async function loadSite(integration, status) {
     appsLink.rel = 'noopener noreferrer';
     contextStatus.append(appsLink);
     if (!status || !integration || integration.pending) return;
-    status.textContent = 'Looking up cloud configurations...';
     const apiUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
+    if (integration.id === 'aep') {
+      enableAEPAuthoring(status, host, apiUrl);
+      lookupStatus = element('p', '', 'connection-lookup-status');
+      lookupStatus.setAttribute('role', 'status');
+      status.after(lookupStatus);
+    }
+    lookupStatus.textContent = 'Looking up saved cloud configurations...';
     const connections = await listConnections(host, integration.id, apiUrl);
     if (!connections.length) {
-      status.textContent = `No ${integration.title} cloud configuration exists for this site. Connection creation is not enabled in this phase.`;
-      if (integration.id === 'aep') await enableAEPAuthoring(status, host, apiUrl);
+      lookupStatus.textContent = `No ${integration.title} cloud configuration is saved for this site.`;
       return;
     }
-    status.textContent = 'Existing cloud configurations are listed below. No configuration was changed.';
+    lookupStatus.textContent = 'Existing cloud configurations are listed below. No configuration was changed.';
     const list = element('ul', '', 'existing-connections');
     connections.forEach((connection) => {
       list.append(element('li', `${connection.name} (${connection.status})`));
     });
-    status.after(list);
-    if (integration.id === 'aep') await enableAEPAuthoring(status, host, apiUrl);
+    lookupStatus.after(list);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to initialize Integrations.';
     if (status) {
-      status.textContent = error instanceof ConnectionError ? message : 'Unable to load cloud configurations. Reopen Integrations from DA Your apps.';
+      lookupStatus.textContent = error instanceof ConnectionError ? message : 'Unable to load cloud configurations. Reopen Integrations from DA Your apps.';
     } else {
       contextStatus.textContent = message;
     }

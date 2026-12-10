@@ -9,7 +9,7 @@ export class ConnectionError extends Error {
       conflict: 'This save key was already used with different configuration. Change the configuration before starting a new save.',
       requestUnavailable: 'The connection service is unavailable. If saving, retry without changing the values.',
       requestInvalid: 'The service returned an unexpected response. If saving, retry without changing the values.',
-      localNetworkBlocked: 'DA is blocking this iframe from reaching localhost Collector. The DA host must delegate localhost network access, or use a hosted HTTPS Collector endpoint. No credentials were sent and nothing was saved.',
+      localRequestUnavailable: 'Cannot reach local Collector. Check the HTTPS bridge, Collector, and DA localhost access. If saving, retry without changing values; the save outcome has not been confirmed.',
     };
     super(messages[reason] || messages.invalid);
     this.reason = reason;
@@ -34,21 +34,9 @@ function connectionAPI(apiUrl) {
   return base;
 }
 
-function checkLocalNetworkAccess(base) {
-  if (!['localhost.corp.adobe.com', 'localhost', '127.0.0.1', '[::1]'].includes(base.hostname)) return;
-  const policy = document.permissionsPolicy || document.featurePolicy;
-  const supported = policy?.features?.() || [];
-  const feature = ['loopback-network', 'local-network-access', 'local-network']
-    .find((name) => supported.includes(name));
-  if (feature && !policy.allowsFeature(feature)) {
-    throw new ConnectionError('localNetworkBlocked');
-  }
-}
-
 export async function listConnections(host, provider, apiUrl) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
-  checkLocalNetworkAccess(base);
   if (!['aep', 'marketo', 'rest'].includes(provider)) throw new ConnectionError('invalid');
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
@@ -69,7 +57,7 @@ export async function listConnections(host, provider, apiUrl) {
       let reason = 'invalid';
       if (response.status === 401) reason = 'unauthorized';
       else if (response.status === 403) reason = 'forbidden';
-      else if ([404, 405, 502, 503].includes(response.status)) reason = 'unavailable';
+      else if ([404, 405, 500, 502, 503].includes(response.status)) reason = 'unavailable';
       throw new ConnectionError(reason);
     }
     // eslint-disable-next-line no-await-in-loop
@@ -98,7 +86,8 @@ export async function listConnections(host, provider, apiUrl) {
 async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
-  checkLocalNetworkAccess(base);
+  const unavailableReason = ['localhost.corp.adobe.com', 'localhost', '127.0.0.1', '[::1]']
+    .includes(base.hostname) ? 'localRequestUnavailable' : 'requestUnavailable';
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
     throw new ConnectionError('invalid');
@@ -122,7 +111,10 @@ async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey
   try {
     response = await host.fetch(url.href, options);
   } catch {
-    throw new ConnectionError('requestUnavailable');
+    throw new ConnectionError(unavailableReason);
+  }
+  if (response.status === 500 && /failed to fetch|networkerror|load failed/i.test(response.statusText)) {
+    throw new ConnectionError(unavailableReason);
   }
   if (![200, 201].includes(response.status)) {
     const reason = {

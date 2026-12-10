@@ -19,7 +19,7 @@ function renderCatalog(items, root) {
     const card = element('article', '', 'integration-card');
     card.append(element('h2', integration.title), element('p', integration.description));
     const link = element('a', integration.connectLabel || `Connect to ${integration.title}`);
-    link.href = activeProviders.includes(integration.id) ? `./integrations/${integration.id}`
+    link.href = activeProviders.includes(integration.id) ? `./integrations/${integration.id}.html`
       : `?provider=${encodeURIComponent(integration.id)}`;
     if (activeProviders.includes(integration.id)) link.dataset.provider = integration.id;
     card.append(link);

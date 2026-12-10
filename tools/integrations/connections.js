@@ -9,11 +9,11 @@ export class ConnectionError extends Error {
       unauthorized: 'Your session has expired. Sign in to DA and reopen Integrations.',
       forbidden: 'You do not have permission to manage connections for this organization and site.',
       invalid: 'Unable to load cloud configurations. No configuration was created or changed.',
-      credentials: 'AEP credentials or sandbox access could not be validated. Check the credentials, approved scopes and sandbox.',
-      conflict: 'This save key was already used with different configuration. Change the configuration before starting a new save.',
-      requestUnavailable: 'The connection service is unavailable. If saving, retry without changing the values.',
-      requestInvalid: 'The service returned an unexpected response. If saving, retry without changing the values.',
-      localRequestUnavailable: 'Cannot reach local Collector. Check the HTTPS bridge, Collector, and DA localhost access. If saving, retry without changing values; the save outcome has not been confirmed.',
+      credentials: 'The OAuth provider rejected credentials, consent, or resource permissions. Check the application configuration and access grants.',
+      conflict: 'The connection changed while saving or belongs to another tenant. Reload its status before reconnecting.',
+      requestUnavailable: 'The connection service is unavailable. The save outcome is unconfirmed; reload its status before reconnecting.',
+      requestInvalid: 'The service returned an unexpected response. The save outcome is unconfirmed; reload its status before reconnecting.',
+      localRequestUnavailable: 'Cannot reach local Collector. Check the HTTPS bridge, Collector, and DA localhost access. The save outcome is unconfirmed; reload its status before reconnecting.',
     };
     super(messages[reason] || messages.invalid);
     this.reason = reason;
@@ -61,7 +61,7 @@ async function serviceError(response, fallback) {
     } catch {
       return new ConnectionError(fallback);
     }
-    if (body?.error?.code === 'connection_storage_not_configured') {
+    if (['connection_storage_not_configured', 'AEP_NOT_CONFIGURED'].includes(body?.error?.code)) {
       return new ConnectionError('storageNotConfigured');
     }
     if (body?.error?.code === 'integrations_not_configured') {
@@ -74,7 +74,7 @@ async function serviceError(response, fallback) {
 export async function listConnections(host, provider, apiUrl) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
-  if (!['aep', 'marketo', 'rest'].includes(provider)) throw new ConnectionError('invalid');
+  if (!['aep', 'marketo', 'onedrive', 'sharepoint', 'rest'].includes(provider)) throw new ConnectionError('invalid');
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
     throw new ConnectionError('invalid');
@@ -122,30 +122,25 @@ export async function listConnections(host, provider, apiUrl) {
   throw new ConnectionError('invalid');
 }
 
-async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey) {
+export async function cloudRequest(host, apiUrl, provider, action, input) {
   if (!host) throw new ConnectionError('unauthorized');
-  const base = connectionAPI(apiUrl);
   const { org, repo } = host.context;
-  if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
+  if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))
+        || !['aep', 'marketo', 'onedrive', 'sharepoint'].includes(provider)
+        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources'].includes(action)) {
     throw new ConnectionError('invalid');
   }
-  const url = new URL(`${base.href}${path}`);
-  const options = {
-    method: 'POST',
+  const base = connectionAPI(apiUrl);
+  const url = `${base.href}/connections/${provider}/${encodeURIComponent(org)}/${encodeURIComponent(repo)}${action ? `/${action}` : ''}`;
+  const response = await fetchConnection(host, url, {
+    method: action ? 'POST' : 'GET',
     cache: 'no-store',
     credentials: 'omit',
     redirect: 'error',
     signal: AbortSignal.timeout(25000),
-  };
-  options.headers = {
-    'Content-Type': 'application/json',
-    ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
-  };
-  options.body = JSON.stringify({
-    daOrg: org, daRepo: repo, provider: 'aep', cloudConfig,
+    ...(action ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {}),
   });
-  const response = await fetchConnection(host, url.href, options);
-  if (![200, 201].includes(response.status)) {
+  if (response.status !== 200) {
     const reason = {
       401: 'unauthorized',
       403: 'forbidden',
@@ -153,47 +148,34 @@ async function connectionRequest(host, apiUrl, path, cloudConfig, idempotencyKey
       405: 'endpointUnavailable',
       409: 'conflict',
       422: 'credentials',
-    }[response.status];
-    const unavailable = response.status >= 500 || [404, 405, 429].includes(response.status);
-    throw await serviceError(response, reason || (unavailable
-      ? 'requestUnavailable' : 'requestInvalid'));
+    }[response.status] || 'requestUnavailable';
+    throw await serviceError(response, reason);
   }
   try {
-    return await response.json();
+    const body = await response.json();
+    if (!action) {
+      if (!Array.isArray(body) || body.length > 1 || body.some((item) => item?.type !== provider
+          || !['authenticated', 'connected'].includes(item.status) || typeof item.revision !== 'string')) throw new Error();
+    } else if (action === 'sandboxes') {
+      if (!Array.isArray(body?.sandboxes) || typeof body.revision !== 'string'
+            || body.sandboxes.some((item) => typeof item?.name !== 'string' || typeof item.title !== 'string')) {
+        throw new Error();
+      }
+    } else if (action === 'authorize') {
+      const authorization = new URL(body.authorizationUrl);
+      if (authorization.origin !== 'https://login.microsoftonline.com'
+            || !/^\/[0-9a-f-]+\/oauth2\/v2.0\/authorize$/i.test(authorization.pathname)) throw new Error();
+    } else if (action === 'resources') {
+      if (typeof body.revision !== 'string' || !Array.isArray(body.resources)
+            || body.resources.some((item) => typeof item?.id !== 'string' || typeof item.name !== 'string')) throw new Error();
+    } else if (body?.type !== provider || !['authenticated', 'connected'].includes(body.status)
+          || typeof body.revision !== 'string') {
+      throw new Error();
+    }
+    return body;
   } catch {
     throw new ConnectionError('requestInvalid');
   }
 }
 
-export async function validateAEPConnection(host, apiUrl, cloudConfig) {
-  const body = await connectionRequest(host, apiUrl, '/connections/validate', cloudConfig);
-  if (body?.provider !== 'aep' || !Array.isArray(body.sandboxes)) {
-    throw new ConnectionError('requestInvalid');
-  }
-  const names = new Set();
-  return body.sandboxes.map((sandbox) => {
-    if (!sandbox || typeof sandbox.name !== 'string' || !/^[a-z0-9][a-z0-9-]{0,99}$/.test(sandbox.name)
-      || sandbox.state !== 'active' || names.has(sandbox.name)
-      || (sandbox.title !== undefined && typeof sandbox.title !== 'string')) {
-      throw new ConnectionError('requestInvalid');
-    }
-    names.add(sandbox.name);
-    return { name: sandbox.name, title: sandbox.title };
-  });
-}
-
-export async function createAEPConnection(host, apiUrl, cloudConfig, idempotencyKey) {
-  if (typeof idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(idempotencyKey)) {
-    throw new ConnectionError('invalid');
-  }
-  const body = await connectionRequest(host, apiUrl, '/connections', cloudConfig, idempotencyKey);
-  const item = body?.connection;
-  if (!item || typeof item.id !== 'string' || !item.id.trim()
-    || typeof item.name !== 'string' || !item.name.trim()
-    || item.provider !== 'aep' || item.status !== 'ready') {
-    throw new ConnectionError('requestInvalid');
-  }
-  return {
-    id: item.id, name: item.name, provider: item.provider, status: item.status,
-  };
-}
+export const aepRequest = (host, apiUrl, action = '', input = undefined) => cloudRequest(host, apiUrl, 'aep', action, input);

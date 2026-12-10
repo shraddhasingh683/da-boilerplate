@@ -2,6 +2,9 @@ import { getConfigurationFields, getIntegration, integrations } from './configur
 import connectDAHost from './da-host.js';
 import { ConnectionError, listConnections } from './connections.js';
 import enableAEPAuthoring from './aep-authoring.js';
+import enableProviderAuthoring from './provider-authoring.js';
+
+const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint'];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -16,9 +19,9 @@ function renderCatalog(items, root) {
     const card = element('article', '', 'integration-card');
     card.append(element('h2', integration.title), element('p', integration.description));
     const link = element('a', integration.connectLabel || `Connect to ${integration.title}`);
-    link.href = integration.id === 'aep' ? './integrations/aep'
+    link.href = activeProviders.includes(integration.id) ? `./integrations/${integration.id}`
       : `?provider=${encodeURIComponent(integration.id)}`;
-    if (integration.id === 'aep') link.dataset.provider = integration.id;
+    if (activeProviders.includes(integration.id)) link.dataset.provider = integration.id;
     card.append(link);
     catalog.append(card);
   });
@@ -45,7 +48,7 @@ function renderField(field, provider) {
     input.autocomplete = 'off';
     input.readOnly = !!field.readOnly;
     if (field.value) input.value = field.value;
-    input.disabled = !!field.secret && provider !== 'aep';
+    input.disabled = !!field.secret && !activeProviders.includes(provider);
     if (field.secret) {
       input.setAttribute('aria-describedby', 'preview-notice');
       window.addEventListener('pagehide', () => { input.value = ''; });
@@ -69,7 +72,7 @@ function renderConfiguration(integration, root) {
     return undefined;
   }
   if (integration.id === 'aep') {
-    document.querySelector('#preview-notice').textContent = 'You can enter AEP credentials before the connection service is available. Connect and Save require an authenticated, authorized connection to the service. Credentials are sent only when you choose Connect or Save, and stored only when you save.';
+    document.querySelector('#preview-notice').textContent = 'Connect OAuth first, then discover and save an AEP sandbox.';
   }
   root.append(element('p', integration.note, 'contract-notice'));
   if (integration.source) {
@@ -111,7 +114,13 @@ function renderConfiguration(integration, root) {
   }
 
   const actions = element('div', '', 'configuration-actions');
-  ['Connect', 'Save & Close'].forEach((text) => {
+  const actionLabels = {
+    aep: ['Connect', 'Fetch sandboxes', 'Save configuration'],
+    marketo: ['Connect & save'],
+    onedrive: ['Connect', 'Reload OAuth status', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
+    sharepoint: ['Connect', 'Reload OAuth status', 'Fetch sites', 'Fetch document libraries', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
+  };
+  (actionLabels[integration.id] || ['Connect', 'Save & Close']).forEach((text) => {
     const button = element('button', text);
     button.type = 'button';
     button.disabled = true;
@@ -143,11 +152,10 @@ async function loadSite(integration, status) {
     }
     const { org, repo } = host.context;
     const appUrl = `https://da.live/app/${org}/${repo}/tools/integrations`;
-    const aepLink = document.querySelector('[data-provider="aep"]');
-    if (aepLink) {
-      aepLink.href = `${appUrl}/aep`;
-      aepLink.target = '_top';
-    }
+    document.querySelectorAll('[data-provider]').forEach((link) => {
+      link.href = `${appUrl}/${link.dataset.provider}`;
+      link.target = '_top';
+    });
     const backLink = document.querySelector('[data-back]');
     if (document.querySelector('meta[name="forms-integrations-provider"]') && backLink) {
       backLink.href = appUrl;
@@ -161,24 +169,45 @@ async function loadSite(integration, status) {
     contextStatus.append(appsLink);
     if (!status || !integration || integration.pending) return;
     const apiUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
-    if (integration.id === 'aep') {
-      enableAEPAuthoring(status, host, apiUrl);
+    if (activeProviders.includes(integration.id)) {
+      if (integration.id === 'aep') enableAEPAuthoring(status, host, apiUrl);
+      else enableProviderAuthoring(integration.id, status, host, apiUrl);
       lookupStatus = element('p', '', 'connection-lookup-status');
       lookupStatus.setAttribute('role', 'status');
       status.after(lookupStatus);
     }
-    lookupStatus.textContent = 'Looking up saved cloud configurations...';
-    const connections = await listConnections(host, integration.id, apiUrl);
-    if (!connections.length) {
-      lookupStatus.textContent = `No ${integration.title} cloud configuration is saved for this site.`;
-      return;
+    let lookupRevision = 0;
+    let list;
+    const refreshConnections = async () => {
+      lookupRevision += 1;
+      const revision = lookupRevision;
+      lookupStatus.textContent = 'Looking up saved cloud configurations...';
+      try {
+        const connections = await listConnections(host, integration.id, apiUrl);
+        if (revision !== lookupRevision) return;
+        list?.remove();
+        if (!connections.length) {
+          lookupStatus.textContent = `No ${integration.title} cloud configuration is saved for this site.`;
+          return;
+        }
+        lookupStatus.textContent = 'Saved cloud configurations are listed below.';
+        list = element('ul', '', 'existing-connections');
+        connections.forEach((connection) => {
+          const state = connection.status;
+          list.append(element('li', `${connection.name} (${state})`));
+        });
+        lookupStatus.after(list);
+      } catch (error) {
+        if (revision === lookupRevision) {
+          lookupStatus.textContent = error instanceof ConnectionError
+            ? error.message : 'Unable to load cloud configurations.';
+        }
+      }
+    };
+    if (activeProviders.includes(integration.id)) {
+      window.addEventListener('aep-connection-saved', refreshConnections);
     }
-    lookupStatus.textContent = 'Existing cloud configurations are listed below. No configuration was changed.';
-    const list = element('ul', '', 'existing-connections');
-    connections.forEach((connection) => {
-      list.append(element('li', `${connection.name} (${connection.status})`));
-    });
-    lookupStatus.after(list);
+    await refreshConnections();
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unable to initialize Integrations.';
     if (status) {

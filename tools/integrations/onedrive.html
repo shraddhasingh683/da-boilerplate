@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>OneDrive Configuration</title>
+    <meta name="forms-integrations-provider" content="onedrive">
+    <meta name="forms-integrations-api" content="https://94ye08ajri.execute-api.ap-south-1.amazonaws.com/vega/forms-collector/1.10.2/integrations/v1">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="./integrations.css">
+    <script type="module" src="https://da.live/nx/utils/sdk.js"></script>
+    <script type="module" src="./integrations.js"></script>
+  </head>
+  <body class="forms-integrations">
+    <main>
+      <header class="app-header"><h1>Integrations</h1><a href="../integrations.html" data-back>Back to integrations</a></header>
+      <p class="preview-notice" id="preview-notice" role="status">Microsoft consent is required. Credentials and refresh tokens remain in AWS.</p>
+      <p data-da-context role="status">Open this app from DA Your apps.</p>
+      <div data-integrations-content></div>
+      <noscript>JavaScript is required.</noscript>
+    </main>
+  </body>
+</html>

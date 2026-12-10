@@ -1,150 +1,118 @@
-import {
-  ConnectionError, createAEPConnection, validateAEPConnection,
-} from './connections.js';
+import { ConnectionError, aepRequest } from './connections.js';
 
 export default function enableAEPAuthoring(status, host, apiUrl) {
   const form = status.closest('form');
   const field = (name) => form.elements.namedItem(name);
-  const credentialFields = ['clientId', 'clientSecret', 'orgId'].map(field);
-  const [connect, save] = form.querySelectorAll('.configuration-actions button');
-  const previous = field('sandbox_name');
-  const sandbox = document.createElement('select');
-  sandbox.id = previous.id;
-  sandbox.name = previous.name;
-  sandbox.required = true;
-  sandbox.setAttribute('aria-describedby', previous.getAttribute('aria-describedby') || 'preview-notice');
-  previous.replaceWith(sandbox);
-  const controls = [...form.querySelectorAll('input, select, button')];
+  const oauthFields = ['clientId', 'clientSecret', 'oauthUrl'].map(field);
+  const destinationFields = ['orgId', 'platformUrl'].map(field);
+  const [connect, discover, save] = form.querySelectorAll('.configuration-actions button');
+  const sandbox = field('sandbox_name');
   let busy = false;
-  let verified = false;
-  let saved = false;
-  let saveKey;
-  let credentialRevision = 0;
-  const missingCredentials = () => credentialFields
-    .filter((input) => !input.value.trim() || !input.validity.valid);
+  let revision;
+  let generation = 0;
+  const clearSandboxes = () => {
+    sandbox.replaceChildren(new Option('Select a Sandbox', ''));
+  };
+  const valid = (fields) => fields.every((input) => input.value.trim() && input.validity.valid);
   const update = () => {
-    controls.forEach((control) => { control.disabled = busy || saved; });
-    connect.disabled = busy || saved || missingCredentials().length > 0;
-    sandbox.disabled = busy || saved || !verified;
-    save.disabled = busy || saved || !verified || !sandbox.value || !form.checkValidity();
+    form.querySelectorAll('input, select, button').forEach((control) => { control.disabled = busy; });
+    connect.disabled = busy || !valid(oauthFields);
+    discover.disabled = busy || !revision || !valid(destinationFields);
+    save.disabled = busy || !revision || !sandbox.value || !valid(destinationFields);
   };
-  const resetSandboxes = () => {
-    const option = document.createElement('option');
-    option.value = '';
-    option.textContent = 'Connect to load sandboxes';
-    sandbox.replaceChildren(option);
-    verified = false;
-  };
-  const credentials = () => ({
-    client_id: field('clientId').value.trim(),
-    client_secret: field('clientSecret').value,
-    orgId: field('orgId').value.trim(),
+  const destination = () => ({
+    revision, imsOrgId: field('orgId').value.trim(), platformUrl: field('platformUrl').value.trim(),
   });
-  const showError = (error) => {
-    if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
-      verified = false;
-      field('clientSecret').value = '';
-    }
-    status.textContent = error instanceof ConnectionError
-      ? error.message : 'The connection request failed. If saving, retry without changing values.';
-  };
-  field('name').pattern = '[a-z0-9][a-z0-9\\-]*';
-  field('name').maxLength = 100;
-  field('clientId').maxLength = 256;
-  field('clientSecret').maxLength = 4096;
-  field('platformUrl').value = 'https://platform.adobe.io';
-  field('platformUrl').readOnly = true;
-  save.textContent = host.returnToCatalog ? 'Save & Close' : 'Save connection';
-  resetSandboxes();
-  update();
-  document.querySelector('#preview-notice').textContent = 'Connect checks your DA permissions, validates AEP credentials server-side, and discovers sandboxes. Credentials are sent only when you choose Connect or Save, and stored only when you save.';
-  status.textContent = 'Enter Client ID, Client Secret, and IMS Org ID to enable Connect.';
-
-  form.addEventListener('input', (event) => {
-    saveKey = undefined;
-    if (credentialFields.includes(event.target)) {
-      credentialRevision += 1;
-      resetSandboxes();
-      const missing = missingCredentials();
-      status.textContent = missing.length
-        ? `Complete ${missing.map((input) => input.labels[0].textContent.replace(/\s*\*$/, '')).join(', ')} to enable Connect.`
-        : 'Ready to Connect. Choose Connect to check permissions and discover AEP sandboxes.';
-    }
-    update();
-  });
-  sandbox.addEventListener('change', () => {
-    saveKey = undefined;
-    update();
-  });
-  connect.addEventListener('click', async () => {
-    if (busy || saved || !credentialFields.every((input) => input.reportValidity())) return;
+  const run = async (action, input, success) => {
+    if (busy) return;
     busy = true;
-    const revision = credentialRevision;
-    resetSandboxes();
+    const current = generation;
     update();
-    status.textContent = 'Validating AEP credentials and discovering sandboxes...';
+    const progress = {
+      authenticate: 'Authenticating and saving OAuth connection...',
+      sandboxes: 'Discovering sandboxes using the saved token...',
+      configure: 'Saving selected sandbox...',
+    };
+    status.textContent = progress[action];
     try {
-      const sandboxes = await validateAEPConnection(host, apiUrl, credentials());
-      if (revision !== credentialRevision) return;
-      sandbox.firstElementChild.textContent = 'Select a sandbox';
-      sandboxes.forEach((item) => {
-        const option = document.createElement('option');
-        option.value = item.name;
-        option.textContent = item.title ? `${item.title} (${item.name})` : item.name;
-        sandbox.append(option);
-      });
-      verified = sandboxes.length > 0;
-      status.textContent = verified
-        ? 'Connected. Select a sandbox and complete Configuration Name to enable Save.'
-        : 'No active, accessible AEP sandbox was found. Nothing has been saved.';
+      const body = await aepRequest(host, apiUrl, action, input);
+      if (current !== generation) return;
+      success(body);
+      window.dispatchEvent(new Event('aep-connection-saved'));
     } catch (error) {
-      showError(error);
-    } finally {
-      busy = false;
-      update();
-    }
-  });
-  save.addEventListener('click', async () => {
-    if (busy || saved || !verified || !form.reportValidity()) return;
-    saveKey ||= crypto.randomUUID();
-    const revision = credentialRevision;
-    busy = true;
-    update();
-    status.textContent = 'Revalidating and saving the AEP connection...';
-    try {
-      const connection = await createAEPConnection(host, apiUrl, {
-        ...credentials(),
-        title: field('name').value.trim(),
-        name: field('name').value.trim(),
-        sandbox_name: sandbox.value,
-      }, saveKey);
-      saved = true;
-      field('clientSecret').value = '';
-      status.textContent = `Connection "${connection.name}" saved. Return to Forms and refresh the cloud configurations.`;
-    } catch (error) {
-      showError(error);
-    } finally {
-      busy = false;
-      update();
-    }
-    if (saved && host.returnToCatalog && revision === credentialRevision) {
-      try {
-        host.returnToCatalog();
-      } catch {
-        status.textContent = 'Connection saved. Use Back to integrations to close this view.';
+      if (current === generation) {
+        if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
+          field('clientSecret').value = '';
+        }
+        status.textContent = error instanceof ConnectionError ? error.message
+          : 'The outcome is unconfirmed. Reopen this configuration to reload its status.';
       }
+    } finally {
+      busy = false;
+      update();
     }
-  });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (!save.disabled) save.click();
-    else if (!connect.disabled) connect.click();
-  });
-  window.addEventListener('pagehide', () => {
-    credentialRevision += 1;
-    field('clientSecret').value = '';
-    verified = false;
-    if (!saved) status.textContent = 'This view was left. Re-enter the client secret and Connect again.';
+  };
+  document.querySelector('#preview-notice').textContent = 'OAuth credentials and tokens are stored server-side in DynamoDB. Connect saves authentication first; Save configuration makes a verified sandbox selectable in Forms. This does not test submission delivery.';
+  status.textContent = 'Enter Client ID, Client Secret, and OAuth URL to connect.';
+  form.addEventListener('input', (event) => {
+    generation += 1;
+    if (oauthFields.includes(event.target)) {
+      revision = undefined;
+      clearSandboxes();
+    } else if (destinationFields.includes(event.target)) {
+      clearSandboxes();
+    }
     update();
+  });
+  connect.addEventListener('click', () => {
+    if (connect.disabled) return;
+    run('authenticate', {
+      clientId: field('clientId').value.trim(),
+      clientSecret: field('clientSecret').value,
+      oauthUrl: field('oauthUrl').value.trim(),
+    }, (connection) => {
+      revision = connection.revision;
+      field('clientSecret').value = '';
+      clearSandboxes();
+      status.textContent = 'OAuth connection saved. Enter IMS Org ID and Platform URL, then fetch sandboxes.';
+    });
+  });
+  discover.addEventListener('click', () => {
+    if (discover.disabled) return;
+    clearSandboxes();
+    run('sandboxes', destination(), (body) => {
+      body.sandboxes.forEach((item) => sandbox.add(new Option(`${item.title} (${item.name})`, item.name)));
+      status.textContent = body.sandboxes.length ? 'Select a sandbox and save configuration.'
+        : 'No active sandboxes are accessible to this connection.';
+    });
+  });
+  save.addEventListener('click', () => {
+    if (save.disabled) return;
+    run('configure', { ...destination(), sandboxName: sandbox.value }, (connection) => {
+      revision = connection.revision;
+      status.textContent = `Configuration saved for sandbox "${connection.sandboxName}". Return to Forms and refresh cloud configurations. Submission delivery was not tested.`;
+    });
+  });
+  form.addEventListener('submit', (event) => { event.preventDefault(); });
+  window.addEventListener('pagehide', () => {
+    generation += 1;
+    revision = undefined;
+    field('clientSecret').value = '';
+    update();
+  });
+  update();
+  const initialGeneration = generation;
+  aepRequest(host, apiUrl).then((connections) => {
+    if (generation !== initialGeneration || busy || !connections.length) return;
+    const [connection] = connections;
+    revision = connection.revision;
+    if (connection.imsOrgId) field('orgId').value = connection.imsOrgId;
+    if (connection.platformUrl) field('platformUrl').value = connection.platformUrl;
+    status.textContent = 'Saved OAuth connection loaded. Fetch sandboxes to configure it, or enter credentials to reconnect.';
+    update();
+  }).catch((error) => {
+    if (generation === initialGeneration && !busy) {
+      status.textContent = error instanceof ConnectionError ? error.message : 'Unable to load saved OAuth status.';
+    }
   });
 }

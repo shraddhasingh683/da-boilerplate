@@ -25,7 +25,7 @@ function renderCatalog(items, root) {
   root.append(catalog);
 }
 
-function renderField(field) {
+function renderField(field, provider) {
   const wrapper = element('div', '', 'configuration-field');
   const label = element('label', `${field.label}${field.required ? ' *' : ''}`);
   const input = element(field.options ? 'select' : 'input');
@@ -45,8 +45,11 @@ function renderField(field) {
     input.autocomplete = 'off';
     input.readOnly = !!field.readOnly;
     if (field.value) input.value = field.value;
-    input.disabled = !!field.secret;
-    if (field.secret) input.setAttribute('aria-describedby', 'preview-notice');
+    input.disabled = !!field.secret && provider !== 'aep';
+    if (field.secret) {
+      input.setAttribute('aria-describedby', 'preview-notice');
+      window.addEventListener('pagehide', () => { input.value = ''; });
+    }
   }
   wrapper.append(label, input);
   if (field.help) {
@@ -65,6 +68,9 @@ function renderConfiguration(integration, root) {
     root.append(element('p', integration.pending, 'contract-notice'));
     return undefined;
   }
+  if (integration.id === 'aep') {
+    document.querySelector('#preview-notice').textContent = 'You can enter AEP credentials before the connection service is available. Connect and Save require an authenticated, authorized connection to the service. Credentials are sent only when you choose Connect or Save, and stored only when you save.';
+  }
   root.append(element('p', integration.note, 'contract-notice'));
   if (integration.source) {
     const source = element('a', 'AEM configuration reference');
@@ -80,7 +86,7 @@ function renderConfiguration(integration, root) {
   const fields = element('div');
   const authentication = element('div');
   const baseFields = getConfigurationFields(integration.id);
-  baseFields.forEach((field) => fields.append(renderField(field)));
+  baseFields.forEach((field) => fields.append(renderField(field, integration.id)));
   form.append(fields, authentication);
 
   if (integration.id === 'rest') {

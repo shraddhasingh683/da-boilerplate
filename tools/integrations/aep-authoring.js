@@ -5,7 +5,7 @@ import {
 export default async function enableAEPAuthoring(status, host, apiUrl) {
   const { canManage } = await getAEPConnectionAccess(host, apiUrl);
   if (!canManage) {
-    status.textContent = 'Read-only access. Managing connections requires the configured site-management permission.';
+    status.textContent = 'Read-only access. Managing connections requires write permission for this DA site configuration.';
     return;
   }
   const form = status.closest('form');

@@ -68,7 +68,7 @@ export const integrations = [
     title: 'Adobe Experience Platform',
     connectLabel: 'Connect to AEP',
     description: 'Explore AEP connection and sandbox settings separately from form schema and dataset settings.',
-    note: 'Uses the AEM client-credentials flow through Adobe IMS, not a browser consent flow. Connect will authenticate server-side and discover sandboxes when the backend is implemented. Sandbox ID and region are derived metadata; XDM Schema and Dataset are selected for each form.',
+    note: 'Uses server-to-server OAuth through Adobe IMS, not a browser consent flow. OAuth scopes are supplied automatically by the connection service. Connect validates credentials and discovers sandboxes. XDM Schema and Dataset are selected for each form.',
     fields: [
       { name: 'title', label: 'Title', required: true },
       name,

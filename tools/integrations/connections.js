@@ -38,11 +38,16 @@ function connectionAPI(apiUrl) {
 }
 
 async function fetchConnection(host, url, options) {
+  const { hostname } = new URL(url);
   const reason = ['localhost.corp.adobe.com', 'localhost', '127.0.0.1', '[::1]']
-    .includes(new URL(url).hostname) ? 'localRequestUnavailable' : 'requestUnavailable';
+    .includes(hostname) ? 'localRequestUnavailable' : 'requestUnavailable';
+  const headers = { ...(options.headers || {}) };
+  if (/\.ngrok-free\.app$/.test(hostname)) {
+    headers['ngrok-skip-browser-warning'] = 'true';
+  }
   let response;
   try {
-    response = await host.fetch(url, options);
+    response = await host.fetch(url, { ...options, headers });
   } catch {
     throw new ConnectionError(reason);
   }

@@ -26,7 +26,6 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   const run = async (action, input, success) => {
     if (busy) return;
     busy = true;
-    const current = generation;
     update();
     const progress = {
       authenticate: 'Authenticating and saving OAuth connection...',
@@ -36,17 +35,14 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     status.textContent = progress[action];
     try {
       const body = await aepRequest(host, apiUrl, action, input);
-      if (current !== generation) return;
       success(body);
       window.dispatchEvent(new Event('aep-connection-saved'));
     } catch (error) {
-      if (current === generation) {
-        if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
-          field('clientSecret').value = '';
-        }
-        status.textContent = error instanceof ConnectionError ? error.message
-          : 'The outcome is unconfirmed. Reopen this configuration to reload its status.';
+      if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
+        field('clientSecret').value = '';
       }
+      status.textContent = error instanceof ConnectionError ? error.message
+        : 'The outcome is unconfirmed. Reopen this configuration to reload its status.';
     } finally {
       busy = false;
       update();
@@ -111,7 +107,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     status.textContent = 'Saved OAuth connection loaded. Fetch sandboxes to configure it, or enter credentials to reconnect.';
     update();
   }).catch((error) => {
-    if (generation === initialGeneration && !busy) {
+    if (generation === initialGeneration && !busy && !revision) {
       if (error instanceof ConnectionError && error.reason === 'requestUnavailable') {
         status.textContent = 'Saved OAuth status could not be loaded right now. You can still enter credentials and Connect.';
       } else {

@@ -199,8 +199,12 @@ async function loadSite(integration, status) {
         lookupStatus.after(list);
       } catch (error) {
         if (revision === lookupRevision) {
-          lookupStatus.textContent = error instanceof ConnectionError
-            ? error.message : 'Unable to load cloud configurations.';
+          if (error instanceof ConnectionError && error.reason === 'requestUnavailable') {
+            lookupStatus.textContent = 'Saved cloud configuration lookup is temporarily unavailable. You can still continue with Connect.';
+          } else {
+            lookupStatus.textContent = error instanceof ConnectionError
+              ? error.message : 'Unable to load cloud configurations.';
+          }
         }
       }
     };

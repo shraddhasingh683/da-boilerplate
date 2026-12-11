@@ -112,7 +112,11 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     update();
   }).catch((error) => {
     if (generation === initialGeneration && !busy) {
-      status.textContent = error instanceof ConnectionError ? error.message : 'Unable to load saved OAuth status.';
+      if (error instanceof ConnectionError && error.reason === 'requestUnavailable') {
+        status.textContent = 'Saved OAuth status could not be loaded right now. You can still enter credentials and Connect.';
+      } else {
+        status.textContent = error instanceof ConnectionError ? error.message : 'Unable to load saved OAuth status.';
+      }
     }
   });
 }

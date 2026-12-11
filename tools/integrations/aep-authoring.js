@@ -3,6 +3,16 @@ import { ConnectionError, aepRequest } from './connections.js';
 export default function enableAEPAuthoring(status, host, apiUrl) {
   const form = status.closest('form');
   const field = (name) => form.elements.namedItem(name);
+  const secretField = field('clientSecret');
+  const maskSecret = () => {
+    secretField.value = '';
+    secretField.placeholder = '••••••••';
+    secretField.dataset.savedSecret = 'true';
+  };
+  const clearSecretMask = () => {
+    secretField.placeholder = '';
+    delete secretField.dataset.savedSecret;
+  };
   const oauthFields = ['clientId', 'clientSecret', 'oauthUrl'].map(field);
   const destinationFields = ['orgId', 'platformUrl'].map(field);
   const [connect, discover, save] = form.querySelectorAll('.configuration-actions button');
@@ -39,7 +49,8 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       window.dispatchEvent(new Event('aep-connection-saved'));
     } catch (error) {
       if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
-        field('clientSecret').value = '';
+        secretField.value = '';
+        clearSecretMask();
       }
       status.textContent = error instanceof ConnectionError ? error.message
         : 'The outcome is unconfirmed. Reopen this configuration to reload its status.';
@@ -52,6 +63,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   status.textContent = 'Enter Client ID, Client Secret, and OAuth URL to connect.';
   form.addEventListener('input', (event) => {
     generation += 1;
+    if (event.target === secretField) clearSecretMask();
     if (oauthFields.includes(event.target)) {
       revision = undefined;
       clearSandboxes();
@@ -64,11 +76,11 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     if (connect.disabled) return;
     run('authenticate', {
       clientId: field('clientId').value.trim(),
-      clientSecret: field('clientSecret').value,
+      clientSecret: secretField.value,
       oauthUrl: field('oauthUrl').value.trim(),
     }, (connection) => {
       revision = connection.revision;
-      field('clientSecret').value = '';
+      maskSecret();
       clearSandboxes();
       status.textContent = 'OAuth connection saved. Enter IMS Org ID and Platform URL, then fetch sandboxes.';
     });
@@ -93,7 +105,8 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   window.addEventListener('pagehide', () => {
     generation += 1;
     revision = undefined;
-    field('clientSecret').value = '';
+    secretField.value = '';
+    clearSecretMask();
     update();
   });
   update();
@@ -104,6 +117,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     revision = connection.revision;
     if (connection.imsOrgId) field('orgId').value = connection.imsOrgId;
     if (connection.platformUrl) field('platformUrl').value = connection.platformUrl;
+    maskSecret();
     status.textContent = 'Saved OAuth connection loaded. Fetch sandboxes to configure it, or enter credentials to reconnect.';
     update();
   }).catch((error) => {

@@ -13,12 +13,26 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     secretField.placeholder = '';
     delete secretField.dataset.savedSecret;
   };
+  const nameField = field('name');
   const oauthFields = ['clientId', 'clientSecret', 'oauthUrl'].map(field);
   const destinationFields = ['orgId', 'platformUrl'].map(field);
-  const [connect, discover, save, fetchResources, saveResources] = form.querySelectorAll('.configuration-actions button');
+  const actions = form.querySelector('.configuration-actions');
+  const [connect, discover, save, fetchResources, saveResources] = actions.querySelectorAll('button');
   const sandbox = field('sandbox_name');
   const dataset = field('dataset_id');
   const schema = field('schema_id');
+  // Each step's buttons sit right after the last field that step uses.
+  const placeAfter = (name, ...buttons) => {
+    const group = document.createElement('div');
+    group.className = 'configuration-actions step-actions';
+    group.append(...buttons);
+    field(name).closest('.configuration-field').after(group);
+  };
+  placeAfter('orgId', connect);
+  placeAfter('platformUrl', discover);
+  placeAfter('sandbox_name', save);
+  placeAfter('dataset_id', fetchResources, saveResources);
+  actions.hidden = true;
   const preview = document.createElement('p');
   preview.className = 'dataset-preview';
   preview.setAttribute('role', 'status');
@@ -42,17 +56,28 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   const selectedText = (select) => select.selectedOptions[0]?.dataset.name || '';
   const hasOption = (select, value) => [...select.options].some((option) => option.value === value);
   const valid = (fields) => fields.every((input) => input.value.trim() && input.validity.valid);
+  const configName = () => nameField.value.trim();
+  // Narrow datasets to the chosen schema; datasets without a reported schema stay listed.
+  const filterDatasets = () => {
+    [...dataset.options].slice(1).forEach((option) => {
+      const { schemaId } = option.dataset;
+      option.hidden = !!schema.value && !!schemaId && schemaId !== schema.value;
+    });
+    if (dataset.selectedOptions[0]?.hidden) dataset.value = '';
+  };
   const update = () => {
     form.querySelectorAll('input, select, button').forEach((control) => { control.disabled = busy; });
-    connect.disabled = busy || !valid(oauthFields);
+    connect.disabled = busy || !valid([nameField, ...oauthFields]);
     discover.disabled = busy || !revision || !valid(destinationFields);
-    save.disabled = busy || !revision || !sandbox.value || !valid(destinationFields);
+    save.hidden = !sandbox.value;
+    save.disabled = busy || !revision || !sandbox.value
+      || !valid([nameField, ...destinationFields]);
     const sandboxSaved = !!savedSandbox && sandbox.value === savedSandbox;
     fetchResources.disabled = busy || !revision || !sandboxSaved;
     dataset.disabled = busy || dataset.options.length < 2;
     schema.disabled = busy || schema.options.length < 2;
     saveResources.disabled = busy || !revision || !sandboxSaved || !dataset.value || !schema.value
-      || !valid(destinationFields);
+      || !valid([nameField, ...destinationFields]);
   };
   const destination = () => ({
     revision, imsOrgId: field('orgId').value.trim(), platformUrl: field('platformUrl').value.trim(),
@@ -94,7 +119,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     }
   };
   document.querySelector('#preview-notice').textContent = 'OAuth credentials and tokens are stored server-side in DynamoDB. Connect saves authentication first; Save configuration saves the sandbox; Save schema & dataset makes the configuration ready in Forms. This does not test submission delivery.';
-  status.textContent = 'Enter Client ID, Client Secret, and OAuth URL to connect.';
+  status.textContent = 'Enter a configuration name, Client ID, Client Secret, and OAuth URL to connect.';
   form.addEventListener('input', (event) => {
     generation += 1;
     if (event.target === secretField) clearSecretMask();
@@ -111,6 +136,11 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   });
   sandbox.addEventListener('change', () => {
     clearResources();
+    update();
+  });
+  schema.addEventListener('change', () => {
+    filterDatasets();
+    preview.hidden = true;
     update();
   });
   dataset.addEventListener('change', () => {
@@ -134,6 +164,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   connect.addEventListener('click', () => {
     if (connect.disabled) return;
     run('authenticate', {
+      name: configName(),
       clientId: field('clientId').value.trim(),
       clientSecret: secretField.value,
       oauthUrl: field('oauthUrl').value.trim(),
@@ -159,7 +190,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   });
   save.addEventListener('click', () => {
     if (save.disabled) return;
-    run('configure', { ...destination(), sandboxName: sandbox.value }, (connection) => {
+    run('configure', { ...destination(), name: configName(), sandboxName: sandbox.value }, (connection) => {
       revision = connection.revision;
       savedSandbox = connection.sandboxName;
       saved = {};
@@ -187,6 +218,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       if (saved.schemaId && hasOption(schema, saved.schemaId)) {
         schema.value = saved.schemaId;
       }
+      filterDatasets();
       status.textContent = dataset.options.length > 1 ? 'Select a dataset. Its XDM schema is selected automatically when AEP reports it.'
         : 'No datasets are accessible in this sandbox. Create one in AEP, then fetch again.';
     });
@@ -195,6 +227,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     if (saveResources.disabled) return;
     run('configure', {
       ...destination(),
+      name: configName(),
       sandboxName: savedSandbox,
       schemaId: schema.value,
       schemaName: selectedText(schema),
@@ -222,6 +255,9 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     if (generation !== initialGeneration || busy || !connections.length) return;
     const [connection] = connections;
     revision = connection.revision;
+    // The Collector reports a generated name when none was saved; do not prefill it as if authored.
+    const generated = ['AEP (configuration incomplete)', `AEP (${connection.sandboxName})`];
+    if (connection.name && !generated.includes(connection.name)) nameField.value = connection.name;
     if (connection.imsOrgId) field('orgId').value = connection.imsOrgId;
     if (connection.platformUrl) field('platformUrl').value = connection.platformUrl;
     maskSecret();

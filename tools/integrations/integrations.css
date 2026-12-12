@@ -308,6 +308,16 @@
   padding-top: 8px;
 }
 
+.forms-integrations .step-actions {
+  margin: -8px 0 28px;
+  padding-top: 0;
+}
+
+.forms-integrations .dataset-preview {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
 .forms-integrations button {
   min-height: 40px;
   padding: 8px 20px;

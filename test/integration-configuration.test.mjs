@@ -78,9 +78,9 @@ test('unverified Google contracts do not fall back to another provider credentia
 test('AEP separates OAuth inputs from discovered sandbox configuration', () => {
   const fields = getConfigurationFields('aep');
   assert.deepEqual(fields.map((field) => field.name), [
-    'clientId', 'clientSecret', 'oauthUrl', 'orgId', 'platformUrl', 'sandbox_name', 'dataset_id', 'schema_id',
+    'name', 'clientId', 'clientSecret', 'oauthUrl', 'orgId', 'platformUrl', 'sandbox_name', 'schema_id', 'dataset_id',
   ]);
-  assert.deepEqual(fields.filter((field) => field.required).map((field) => field.name), ['clientId', 'clientSecret', 'oauthUrl']);
+  assert.deepEqual(fields.filter((field) => field.required).map((field) => field.name), ['name', 'clientId', 'clientSecret', 'oauthUrl']);
   assert.equal(fields.find((field) => field.name === 'clientSecret').secret, true);
   assert.ok(fields.find((field) => field.name === 'sandbox_name').options);
 });

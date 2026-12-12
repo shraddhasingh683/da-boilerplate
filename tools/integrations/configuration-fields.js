@@ -67,7 +67,7 @@ export const integrations = [
     title: 'Adobe Experience Platform',
     connectLabel: 'Connect to AEP',
     description: 'Connect an AEP OAuth Server-to-Server application for this DA site.',
-    note: 'Connect saves OAuth credentials and the token in DynamoDB. Then use IMS Org ID and Platform URL to discover sandboxes and save the selected sandbox. Tokens never return to this page. Reconnecting replaces the site connection.',
+    note: 'Connect saves OAuth credentials and the token in DynamoDB. Then use IMS Org ID and Platform URL to discover sandboxes and save the selected sandbox, then choose the dataset (and its XDM schema) that form submissions use. Tokens never return to this page. Reconnecting replaces the site connection.',
     fields: [
       clientId,
       clientSecret,
@@ -90,6 +90,18 @@ export const integrations = [
         name: 'sandbox_name',
         label: 'Sandbox Name',
         options: [{ value: '', label: 'Select a Sandbox' }],
+      },
+      {
+        name: 'dataset_id',
+        label: 'Dataset',
+        options: [{ value: '', label: 'Select a Dataset' }],
+        help: 'Fetch schemas and datasets after saving the sandbox. Submissions are ingested into this dataset.',
+      },
+      {
+        name: 'schema_id',
+        label: 'XDM Schema',
+        options: [{ value: '', label: 'Select a Schema' }],
+        help: 'Selected automatically from the dataset when AEP reports its schema.',
       },
     ],
   },

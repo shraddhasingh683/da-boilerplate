@@ -77,8 +77,25 @@ test('unverified Google contracts do not fall back to another provider credentia
 
 test('AEP separates OAuth inputs from discovered sandbox configuration', () => {
   const fields = getConfigurationFields('aep');
-  assert.deepEqual(fields.map((field) => field.name), ['clientId', 'clientSecret', 'oauthUrl', 'orgId', 'platformUrl', 'sandbox_name']);
+  assert.deepEqual(fields.map((field) => field.name), [
+    'clientId', 'clientSecret', 'oauthUrl', 'orgId', 'platformUrl', 'sandbox_name', 'dataset_id', 'schema_id',
+  ]);
   assert.deepEqual(fields.filter((field) => field.required).map((field) => field.name), ['clientId', 'clientSecret', 'oauthUrl']);
   assert.equal(fields.find((field) => field.name === 'clientSecret').secret, true);
   assert.ok(fields.find((field) => field.name === 'sandbox_name').options);
+});
+
+test('return links accept only the DA editor of the same site', async () => {
+  const { default: formReturnUrl } = await import('../tools/integrations/return-url.js');
+  const editor = 'https://da.live/edit#/test-org/test-site/forms/contact';
+  const search = (value) => `?${new URLSearchParams({ returnUrl: value })}`;
+  assert.equal(formReturnUrl(search(editor), 'test-org', 'test-site'), editor);
+  [
+    'https://da.live/edit#/other-org/test-site/forms/contact',
+    'https://da.live.evil.example/edit#/test-org/test-site/forms/contact',
+    'https://da.live/app#/test-org/test-site/forms/contact',
+    'data:text/html,back',
+    'not a url',
+  ].forEach((value) => assert.equal(formReturnUrl(search(value), 'test-org', 'test-site'), undefined, value));
+  assert.equal(formReturnUrl('', 'test-org', 'test-site'), undefined);
 });

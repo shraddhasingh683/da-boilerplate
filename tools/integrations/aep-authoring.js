@@ -15,24 +15,54 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   };
   const oauthFields = ['clientId', 'clientSecret', 'oauthUrl'].map(field);
   const destinationFields = ['orgId', 'platformUrl'].map(field);
-  const [connect, discover, save] = form.querySelectorAll('.configuration-actions button');
+  const [connect, discover, save, fetchResources, saveResources] = form.querySelectorAll('.configuration-actions button');
   const sandbox = field('sandbox_name');
+  const dataset = field('dataset_id');
+  const schema = field('schema_id');
+  const preview = document.createElement('p');
+  preview.className = 'dataset-preview';
+  preview.setAttribute('role', 'status');
+  preview.hidden = true;
+  dataset.closest('.configuration-field').append(preview);
   let busy = false;
   let revision;
   let generation = 0;
+  // The sandbox saved on the Collector; schemas and datasets are discovered within it.
+  let savedSandbox;
+  let saved = {};
   const clearSandboxes = () => {
     sandbox.replaceChildren(new Option('Select a Sandbox', ''));
   };
+  const clearResources = () => {
+    dataset.replaceChildren(new Option('Select a Dataset', ''));
+    schema.replaceChildren(new Option('Select a Schema', ''));
+    preview.hidden = true;
+    preview.textContent = '';
+  };
+  const selectedText = (select) => select.selectedOptions[0]?.dataset.name || '';
+  const hasOption = (select, value) => [...select.options].some((option) => option.value === value);
   const valid = (fields) => fields.every((input) => input.value.trim() && input.validity.valid);
   const update = () => {
     form.querySelectorAll('input, select, button').forEach((control) => { control.disabled = busy; });
     connect.disabled = busy || !valid(oauthFields);
     discover.disabled = busy || !revision || !valid(destinationFields);
     save.disabled = busy || !revision || !sandbox.value || !valid(destinationFields);
+    const sandboxSaved = !!savedSandbox && sandbox.value === savedSandbox;
+    fetchResources.disabled = busy || !revision || !sandboxSaved;
+    dataset.disabled = busy || dataset.options.length < 2;
+    schema.disabled = busy || schema.options.length < 2;
+    saveResources.disabled = busy || !revision || !sandboxSaved || !dataset.value || !schema.value
+      || !valid(destinationFields);
   };
   const destination = () => ({
     revision, imsOrgId: field('orgId').value.trim(), platformUrl: field('platformUrl').value.trim(),
   });
+  const addSandbox = (name, title = name) => {
+    if (!hasOption(sandbox, name)) {
+      sandbox.add(new Option(title === name ? name : `${title} (${name})`, name));
+    }
+    sandbox.value = name;
+  };
   const run = async (action, input, success) => {
     if (busy) return;
     busy = true;
@@ -40,13 +70,17 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     const progress = {
       authenticate: 'Authenticating and saving OAuth connection...',
       sandboxes: 'Discovering sandboxes using the saved token...',
-      configure: 'Saving selected sandbox...',
+      configure: 'Saving configuration...',
+      resources: 'Discovering schemas and datasets in the saved sandbox...',
+      dataset: 'Loading the selected dataset and its schema...',
     };
     status.textContent = progress[action];
     try {
       const body = await aepRequest(host, apiUrl, action, input);
       success(body);
-      window.dispatchEvent(new Event('aep-connection-saved'));
+      if (['authenticate', 'configure'].includes(action)) {
+        window.dispatchEvent(new Event('aep-connection-saved'));
+      }
     } catch (error) {
       if (error instanceof ConnectionError && ['unauthorized', 'forbidden'].includes(error.reason)) {
         secretField.value = '';
@@ -59,18 +93,43 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       update();
     }
   };
-  document.querySelector('#preview-notice').textContent = 'OAuth credentials and tokens are stored server-side in DynamoDB. Connect saves authentication first; Save configuration makes a verified sandbox selectable in Forms. This does not test submission delivery.';
+  document.querySelector('#preview-notice').textContent = 'OAuth credentials and tokens are stored server-side in DynamoDB. Connect saves authentication first; Save configuration saves the sandbox; Save schema & dataset makes the configuration ready in Forms. This does not test submission delivery.';
   status.textContent = 'Enter Client ID, Client Secret, and OAuth URL to connect.';
   form.addEventListener('input', (event) => {
     generation += 1;
     if (event.target === secretField) clearSecretMask();
     if (oauthFields.includes(event.target)) {
       revision = undefined;
+      savedSandbox = undefined;
       clearSandboxes();
+      clearResources();
     } else if (destinationFields.includes(event.target)) {
       clearSandboxes();
+      clearResources();
     }
     update();
+  });
+  sandbox.addEventListener('change', () => {
+    clearResources();
+    update();
+  });
+  dataset.addEventListener('change', () => {
+    preview.hidden = true;
+    const schemaId = dataset.selectedOptions[0]?.dataset.schemaId;
+    if (schemaId && hasOption(schema, schemaId)) {
+      schema.value = schemaId;
+    }
+    update();
+    if (!dataset.value) return;
+    run('dataset', { revision, datasetId: dataset.value }, (body) => {
+      const schemaName = body.schema?.name || 'no schema reported';
+      preview.textContent = `Dataset "${body.dataset.name}" uses XDM schema "${schemaName}".`;
+      preview.hidden = false;
+      if (body.schema?.id && hasOption(schema, body.schema.id)) {
+        schema.value = body.schema.id;
+      }
+      status.textContent = 'Review the dataset, then save schema & dataset.';
+    });
   });
   connect.addEventListener('click', () => {
     if (connect.disabled) return;
@@ -80,16 +139,20 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       oauthUrl: field('oauthUrl').value.trim(),
     }, (connection) => {
       revision = connection.revision;
+      savedSandbox = undefined;
       maskSecret();
       clearSandboxes();
+      clearResources();
       status.textContent = 'OAuth connection saved. Enter IMS Org ID and Platform URL, then fetch sandboxes.';
     });
   });
   discover.addEventListener('click', () => {
     if (discover.disabled) return;
     clearSandboxes();
+    clearResources();
     run('sandboxes', destination(), (body) => {
       body.sandboxes.forEach((item) => sandbox.add(new Option(`${item.title} (${item.name})`, item.name)));
+      if (savedSandbox && hasOption(sandbox, savedSandbox)) sandbox.value = savedSandbox;
       status.textContent = body.sandboxes.length ? 'Select a sandbox and save configuration.'
         : 'No active sandboxes are accessible to this connection.';
     });
@@ -98,7 +161,51 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     if (save.disabled) return;
     run('configure', { ...destination(), sandboxName: sandbox.value }, (connection) => {
       revision = connection.revision;
-      status.textContent = `Configuration saved for sandbox "${connection.sandboxName}". Return to Forms and refresh cloud configurations. Submission delivery was not tested.`;
+      savedSandbox = connection.sandboxName;
+      saved = {};
+      clearResources();
+      status.textContent = `Sandbox "${connection.sandboxName}" saved. Fetch schemas & datasets to choose where submissions go.`;
+    });
+  });
+  fetchResources.addEventListener('click', () => {
+    if (fetchResources.disabled) return;
+    clearResources();
+    run('resources', { revision }, (body) => {
+      body.resources.forEach((item) => {
+        const option = new Option(item.name === item.id ? item.name : `${item.name} (${item.id})`, item.id);
+        option.dataset.name = item.name;
+        if (item.kind === 'dataset') {
+          if (typeof item.schemaId === 'string') option.dataset.schemaId = item.schemaId;
+          dataset.add(option);
+        } else if (item.kind === 'schema') {
+          schema.add(option);
+        }
+      });
+      if (saved.datasetId && hasOption(dataset, saved.datasetId)) {
+        dataset.value = saved.datasetId;
+      }
+      if (saved.schemaId && hasOption(schema, saved.schemaId)) {
+        schema.value = saved.schemaId;
+      }
+      status.textContent = dataset.options.length > 1 ? 'Select a dataset. Its XDM schema is selected automatically when AEP reports it.'
+        : 'No datasets are accessible in this sandbox. Create one in AEP, then fetch again.';
+    });
+  });
+  saveResources.addEventListener('click', () => {
+    if (saveResources.disabled) return;
+    run('configure', {
+      ...destination(),
+      sandboxName: savedSandbox,
+      schemaId: schema.value,
+      schemaName: selectedText(schema),
+      schemaRef: schema.value,
+      datasetId: dataset.value,
+      datasetName: selectedText(dataset),
+    }, (connection) => {
+      revision = connection.revision;
+      saved = { schemaId: connection.schemaId, datasetId: connection.datasetId };
+      status.textContent = `Saved dataset "${connection.datasetName || connection.datasetId}" for sandbox "${connection.sandboxName}". This configuration is now ready in Forms. Submission delivery was not tested.`;
+      window.dispatchEvent(new Event('aep-configuration-ready'));
     });
   });
   form.addEventListener('submit', (event) => { event.preventDefault(); });
@@ -118,7 +225,16 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     if (connection.imsOrgId) field('orgId').value = connection.imsOrgId;
     if (connection.platformUrl) field('platformUrl').value = connection.platformUrl;
     maskSecret();
-    status.textContent = 'Saved OAuth connection loaded. Fetch sandboxes to configure it, or enter credentials to reconnect.';
+    if (connection.status === 'connected' && connection.sandboxName) {
+      savedSandbox = connection.sandboxName;
+      addSandbox(connection.sandboxName);
+      saved = { schemaId: connection.schemaId, datasetId: connection.datasetId };
+      status.textContent = connection.datasetId
+        ? `Saved configuration loaded: sandbox "${connection.sandboxName}", dataset "${connection.datasetName || connection.datasetId}". Fetch schemas & datasets to change it.`
+        : `Sandbox "${connection.sandboxName}" is saved. Fetch schemas & datasets to finish the configuration.`;
+    } else {
+      status.textContent = 'Saved OAuth connection loaded. Fetch sandboxes to configure it, or enter credentials to reconnect.';
+    }
     update();
   }).catch((error) => {
     if (generation === initialGeneration && !busy && !revision) {

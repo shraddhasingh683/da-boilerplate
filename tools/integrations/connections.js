@@ -131,7 +131,7 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))
         || !['aep', 'marketo', 'onedrive', 'sharepoint'].includes(provider)
-        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources'].includes(action)) {
+        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset'].includes(action)) {
     throw new ConnectionError('invalid');
   }
   const base = connectionAPI(apiUrl);
@@ -172,8 +172,12 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
       if (authorization.origin !== 'https://login.microsoftonline.com'
             || !/^\/[0-9a-f-]+\/oauth2\/v2.0\/authorize$/i.test(authorization.pathname)) throw new Error();
     } else if (action === 'resources') {
-      if (typeof body.revision !== 'string' || !Array.isArray(body.resources)
-            || body.resources.some((item) => typeof item?.id !== 'string' || typeof item.name !== 'string')) throw new Error();
+      if (typeof body.revision !== 'string'
+        || !Array.isArray(body.resources)
+        || body.resources.some((item) => typeof item?.id !== 'string' || typeof item.name !== 'string')) throw new Error();
+    } else if (action === 'dataset') {
+      if (typeof body.revision !== 'string' || typeof body.dataset?.id !== 'string'
+        || typeof body.dataset?.name !== 'string') throw new Error();
     } else if (body?.type !== provider || !['authenticated', 'connected'].includes(body.status)
           || typeof body.revision !== 'string') {
       throw new Error();

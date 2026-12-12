@@ -3,6 +3,7 @@ import connectDAHost from './da-host.js';
 import { ConnectionError, listConnections } from './connections.js';
 import enableAEPAuthoring from './aep-authoring.js';
 import enableProviderAuthoring from './provider-authoring.js';
+import formReturnUrl from './return-url.js';
 
 const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint'];
 
@@ -115,7 +116,7 @@ function renderConfiguration(integration, root) {
 
   const actions = element('div', '', 'configuration-actions');
   const actionLabels = {
-    aep: ['Connect', 'Fetch sandboxes', 'Save configuration'],
+    aep: ['Connect', 'Fetch sandboxes', 'Save configuration', 'Fetch schemas & datasets', 'Save schema & dataset'],
     marketo: ['Connect & save'],
     onedrive: ['Connect', 'Reload OAuth status', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
     sharepoint: ['Connect', 'Reload OAuth status', 'Fetch sites', 'Fetch document libraries', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
@@ -160,6 +161,17 @@ async function loadSite(integration, status) {
     if (document.querySelector('meta[name="forms-integrations-provider"]') && backLink) {
       backLink.href = appUrl;
       backLink.target = '_top';
+    }
+    const returnUrl = formReturnUrl(window.location.search, org, repo);
+    if (returnUrl) {
+      const returnLink = element('a', 'Back to form', 'return-link');
+      returnLink.href = returnUrl;
+      returnLink.target = '_top';
+      document.querySelector('.app-header')?.append(returnLink);
+      window.addEventListener('aep-configuration-ready', () => {
+        returnLink.textContent = 'Configuration ready - back to form';
+        returnLink.focus();
+      });
     }
     contextStatus.replaceChildren(document.createTextNode(`DA site: ${org}/${repo}. `));
     const appsLink = element('a', 'Your apps');

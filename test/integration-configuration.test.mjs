@@ -68,11 +68,38 @@ test('unknown integrations and authentication modes do not silently become unaut
   assert.throws(() => getConfigurationFields('rest', 'OAuth 2.0', 'unknown'), RangeError);
 });
 
-test('unverified Google contracts do not fall back to another provider credential form', () => {
+test('Google connections ask only for a configuration name; Google sign-in supplies access', () => {
   ['google-drive', 'google-sheets'].forEach((id) => {
-    assert.ok(getIntegration(id).pending);
-    assert.deepEqual(getConfigurationFields(id), []);
+    assert.equal(getIntegration(id).pending, undefined);
+    assert.deepEqual(getConfigurationFields(id).map((field) => [field.name, field.required]), [['name', true]]);
+    assert.ok(!getConfigurationFields(id).some((field) => field.secret));
   });
+});
+
+test('Google authorization URLs must point at Google sign-in', async (t) => {
+  const apiUrl = 'https://collector.example';
+  const previousDocument = global.document;
+  global.document = { querySelector: () => ({ content: apiUrl }) };
+  t.after(() => {
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+  });
+  const paths = [];
+  const reply = (authorizationUrl) => ({
+    context: { org: 'test-org', repo: 'test-site' },
+    fetch: async (url) => {
+      paths.push(new URL(url).pathname);
+      return Response.json({ authorizationUrl, expiresAt: 1 });
+    },
+  });
+  const google = 'https://accounts.google.com/o/oauth2/v2/auth?client_id=x';
+  const body = await cloudRequest(reply(google), apiUrl, 'google-drive', 'authorize', { name: 'Drive' });
+  assert.equal(body.authorizationUrl, google);
+  assert.deepEqual(paths, ['/integrations/v1/connections/google-drive/test-org/test-site/authorize']);
+  await assert.rejects(
+    cloudRequest(reply('https://accounts.google.com.evil.example/o/oauth2/v2/auth'), apiUrl, 'google-sheets', 'authorize', {}),
+    { reason: 'requestInvalid' },
+  );
 });
 
 test('AEP separates OAuth inputs from discovered sandbox configuration', () => {

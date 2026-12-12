@@ -3,9 +3,10 @@ import connectDAHost from './da-host.js';
 import { ConnectionError, listConnections } from './connections.js';
 import enableAEPAuthoring from './aep-authoring.js';
 import enableProviderAuthoring from './provider-authoring.js';
+import enableGoogleAuthoring from './google-authoring.js';
 import formReturnUrl from './return-url.js';
 
-const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint'];
+const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint', 'google-drive', 'google-sheets'];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -120,6 +121,8 @@ function renderConfiguration(integration, root) {
     marketo: ['Connect & save'],
     onedrive: ['Connect', 'Reload OAuth status', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
     sharepoint: ['Connect', 'Reload OAuth status', 'Fetch sites', 'Fetch document libraries', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
+    'google-drive': ['Connect Google account', 'Reload status'],
+    'google-sheets': ['Connect Google account', 'Reload status'],
   };
   (actionLabels[integration.id] || ['Connect', 'Save & Close']).forEach((text) => {
     const button = element('button', text);
@@ -183,6 +186,7 @@ async function loadSite(integration, status) {
     const apiUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
     if (activeProviders.includes(integration.id)) {
       if (integration.id === 'aep') enableAEPAuthoring(status, host, apiUrl);
+      else if (integration.id.startsWith('google-')) enableGoogleAuthoring(integration.id, status, host, apiUrl);
       else enableProviderAuthoring(integration.id, status, host, apiUrl);
       lookupStatus = element('p', '', 'connection-lookup-status');
       lookupStatus.setAttribute('role', 'status');

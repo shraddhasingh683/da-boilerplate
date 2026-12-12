@@ -160,15 +160,19 @@ export const integrations = [
     id: 'google-drive',
     parent: 'google',
     title: 'Google Drive',
-    description: 'Explore the planned Google Drive integration.',
-    pending: 'An equivalent AEM Forms cloud-configuration contract has not been verified. Credential fields are intentionally not invented. Drive submission output is also undecided.',
+    connectLabel: 'Connect to Google Drive',
+    description: 'Connect a Google account so submissions can be written to Google Drive.',
+    note: 'Sign in with Google and allow full Google Drive access. Adobe\'s Google application holds the authorization; the refresh token is stored server-side for this DA site and never returns to this page. Connecting again replaces the account. Choosing a destination folder is not implemented yet.',
+    fields: [{ ...name, help: 'Shown to authors when they choose this configuration in Forms.' }],
   },
   {
     id: 'google-sheets',
     parent: 'google',
     title: 'Google Sheets',
-    description: 'Explore the planned Google Sheets integration.',
-    pending: 'An equivalent AEM Forms cloud-configuration contract has not been verified. The current MT Google client uses shared service credentials, not an org/site-scoped customer connection. No customer credential fields are invented here.',
+    connectLabel: 'Connect to Google Sheets',
+    description: 'Connect a Google account so submissions can be added to Google Sheets.',
+    note: 'Sign in with Google and allow Google Sheets access. Adobe\'s Google application holds the authorization; the refresh token is stored server-side for this DA site and never returns to this page. Connecting again replaces the account.',
+    fields: [{ ...name, help: 'Shown to authors when they choose this configuration in Forms.' }],
   },
 ];
 

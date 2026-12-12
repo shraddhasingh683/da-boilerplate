@@ -78,7 +78,9 @@ async function serviceError(response, fallback) {
 export async function listConnections(host, provider, apiUrl) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
-  if (!['aep', 'marketo', 'onedrive', 'sharepoint', 'rest'].includes(provider)) throw new ConnectionError('invalid');
+  if (!['aep', 'marketo', 'onedrive', 'sharepoint', 'rest', 'google-drive', 'google-sheets'].includes(provider)) {
+    throw new ConnectionError('invalid');
+  }
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))) {
     throw new ConnectionError('invalid');
@@ -130,7 +132,7 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
   if (!host) throw new ConnectionError('unauthorized');
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))
-        || !['aep', 'marketo', 'onedrive', 'sharepoint'].includes(provider)
+        || !['aep', 'marketo', 'onedrive', 'sharepoint', 'google-drive', 'google-sheets'].includes(provider)
         || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset'].includes(action)) {
     throw new ConnectionError('invalid');
   }
@@ -167,6 +169,10 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
             || body.sandboxes.some((item) => typeof item?.name !== 'string' || typeof item.title !== 'string')) {
         throw new Error();
       }
+    } else if (action === 'authorize' && provider.startsWith('google-')) {
+      const authorization = new URL(body.authorizationUrl);
+      if (authorization.origin !== 'https://accounts.google.com'
+            || authorization.pathname !== '/o/oauth2/v2/auth') throw new Error();
     } else if (action === 'authorize') {
       const authorization = new URL(body.authorizationUrl);
       if (authorization.origin !== 'https://login.microsoftonline.com'

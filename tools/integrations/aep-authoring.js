@@ -202,7 +202,11 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     clearResources();
     run('resources', { revision }, (body) => {
       body.resources.forEach((item) => {
-        const option = new Option(item.name === item.id ? item.name : `${item.name} (${item.id})`, item.id);
+        // Schemas show their name only; datasets keep the ID, as names can repeat.
+        const option = new Option(
+          item.kind === 'schema' || item.name === item.id ? item.name : `${item.name} (${item.id})`,
+          item.id,
+        );
         option.dataset.name = item.name;
         if (item.kind === 'dataset') {
           if (typeof item.schemaId === 'string') option.dataset.schemaId = item.schemaId;

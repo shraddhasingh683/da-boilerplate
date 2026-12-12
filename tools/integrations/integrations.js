@@ -73,10 +73,7 @@ function renderConfiguration(integration, root) {
     root.append(element('p', integration.pending, 'contract-notice'));
     return undefined;
   }
-  if (integration.id === 'aep') {
-    document.querySelector('#preview-notice').textContent = 'Connect OAuth first, then discover and save an AEP sandbox.';
-  }
-  root.append(element('p', integration.note, 'contract-notice'));
+  if (integration.note) root.append(element('p', integration.note, 'contract-notice'));
   if (integration.source) {
     const source = element('a', 'AEM configuration reference');
     source.href = integration.source;
@@ -215,7 +212,12 @@ async function loadSite(integration, status) {
         lookupStatus.after(list);
       } catch (error) {
         if (revision === lookupRevision) {
-          if (error instanceof ConnectionError && error.reason === 'requestUnavailable') {
+          const unreachable = error instanceof ConnectionError
+            && ['requestUnavailable', 'localRequestUnavailable'].includes(error.reason);
+          if (unreachable && status) {
+            // The configuration form already reports that the Collector is unreachable.
+            lookupStatus.textContent = '';
+          } else if (unreachable) {
             lookupStatus.textContent = 'Saved cloud configuration lookup is temporarily unavailable. You can still continue with Connect.';
           } else {
             lookupStatus.textContent = error instanceof ConnectionError

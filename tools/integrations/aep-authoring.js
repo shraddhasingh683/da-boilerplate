@@ -118,7 +118,6 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       update();
     }
   };
-  document.querySelector('#preview-notice').textContent = 'OAuth credentials and tokens are stored server-side in DynamoDB. Connect saves authentication first; Save configuration saves the sandbox; Save schema & dataset makes the configuration ready in Forms. This does not test submission delivery.';
   status.textContent = 'Enter a configuration name, Client ID, Client Secret, and OAuth URL to connect.';
   form.addEventListener('input', (event) => {
     generation += 1;
@@ -274,7 +273,8 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     update();
   }).catch((error) => {
     if (generation === initialGeneration && !busy && !revision) {
-      if (error instanceof ConnectionError && error.reason === 'requestUnavailable') {
+      if (error instanceof ConnectionError
+          && ['requestUnavailable', 'localRequestUnavailable'].includes(error.reason)) {
         status.textContent = 'Saved OAuth status could not be loaded right now. You can still enter credentials and Connect.';
       } else {
         status.textContent = error instanceof ConnectionError ? error.message : 'Unable to load saved OAuth status.';

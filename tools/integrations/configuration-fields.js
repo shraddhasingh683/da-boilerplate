@@ -67,7 +67,6 @@ export const integrations = [
     title: 'Adobe Experience Platform',
     connectLabel: 'Connect to AEP',
     description: 'Connect an AEP OAuth Server-to-Server application for this DA site.',
-    note: 'Connect saves OAuth credentials and the token in DynamoDB. Then use IMS Org ID and Platform URL to discover sandboxes and save the selected sandbox, then choose the dataset (and its XDM schema) that form submissions use. Tokens never return to this page. Reconnecting replaces the site connection.',
     fields: [
       { ...name, help: 'Shown to authors when they choose this configuration in Forms.' },
       clientId,
@@ -82,7 +81,7 @@ export const integrations = [
       {
         name: 'orgId',
         label: 'Org ID',
-        help: 'The Adobe IMS organization ID, not a DA organization or GitHub account name.',
+        help: 'Adobe IMS Org ID',
       },
       {
         name: 'platformUrl', label: 'Platform URL', type: 'url', value: 'https://platform.adobe.io',

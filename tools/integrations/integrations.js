@@ -4,9 +4,11 @@ import { ConnectionError, listConnections } from './connections.js';
 import enableAEPAuthoring from './aep-authoring.js';
 import enableProviderAuthoring from './provider-authoring.js';
 import enableGoogleAuthoring from './google-authoring.js';
+import enableMicrosoftAuthoring from './microsoft-authoring.js';
 import formReturnUrl from './return-url.js';
 
-const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint', 'google-drive', 'google-sheets'];
+const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'google-drive', 'google-sheets'];
+const microsoftProviders = ['onedrive', 'sharepoint', 'sharepoint-list'];
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -116,8 +118,9 @@ function renderConfiguration(integration, root) {
   const actionLabels = {
     aep: ['Connect', 'Fetch sandboxes', 'Save configuration', 'Fetch schemas & datasets', 'Save schema & dataset', 'Reset configuration', 'Refresh schema'],
     marketo: ['Connect & save'],
-    onedrive: ['Connect', 'Reload OAuth status', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
-    sharepoint: ['Connect', 'Reload OAuth status', 'Fetch sites', 'Fetch document libraries', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
+    onedrive: ['Connect', 'Fetch folders', 'Open folder', 'Create folder', 'Save configuration', 'Reset configuration'],
+    sharepoint: ['Connect', 'Fetch sites', 'Fetch libraries', 'Fetch folders', 'Open folder', 'Create folder', 'Save configuration', 'Reset configuration'],
+    'sharepoint-list': ['Connect', 'Fetch sites', 'Fetch lists', 'Save configuration', 'Reset configuration'],
     'google-drive': ['Connect Google account', 'Reload status'],
     'google-sheets': ['Connect Google account', 'Reload status'],
   };
@@ -182,9 +185,11 @@ async function loadSite(integration, status) {
     if (!status || !integration || integration.pending) return;
     const apiUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
     if (activeProviders.includes(integration.id)) {
-      if (integration.id === 'aep') enableAEPAuthoring(status, host, apiUrl);
-      else if (integration.id.startsWith('google-')) enableGoogleAuthoring(integration.id, status, host, apiUrl);
-      else enableProviderAuthoring(integration.id, status, host, apiUrl);
+      const { id } = integration;
+      if (id === 'aep') enableAEPAuthoring(status, host, apiUrl);
+      else if (id.startsWith('google-')) enableGoogleAuthoring(id, status, host, apiUrl);
+      else if (microsoftProviders.includes(id)) enableMicrosoftAuthoring(id, status, host, apiUrl);
+      else enableProviderAuthoring(id, status, host, apiUrl);
       lookupStatus = element('p', '', 'connection-lookup-status');
       lookupStatus.setAttribute('role', 'status');
       status.after(lookupStatus);

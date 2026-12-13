@@ -4,6 +4,16 @@ const clientSecret = {
   name: 'clientSecret', label: 'Client Secret', secret: true, required: true,
 };
 
+// Microsoft (OneDrive, SharePoint Document Library, SharePoint List).
+const configName = { ...name, help: 'Shown to authors when they choose this configuration in Forms.' };
+const tenantId = {
+  name: 'tenantId', label: 'Tenant ID', required: true, help: 'Microsoft Entra tenant ID (GUID) of your application.',
+};
+const siteQuery = { name: 'siteQuery', label: 'Search sites', help: 'Part of the site name; leave empty to list sites.' };
+const newFolder = {
+  name: 'newFolder', label: 'New folder name', help: 'Creates this folder in the selected folder (or uses it if it exists).',
+};
+
 const restAuthentication = {
   None: [],
   'OAuth 2.0': [
@@ -109,26 +119,35 @@ export const integrations = [
     id: 'onedrive',
     title: 'OneDrive',
     connectLabel: 'Connect to OneDrive',
-    description: 'Configure Microsoft OAuth and select a OneDrive folder.',
-    note: 'Uses delegated Microsoft authorization with offline_access and Files.ReadWrite. Register the Collector callback as a Web redirect URI in your Entra application. The client secret and refresh token remain in AWS.',
+    description: 'Sign in with your Microsoft Entra application and choose a OneDrive folder.',
     fields: [
-      clientId, clientSecret,
-      { name: 'tenantId', label: 'Tenant ID', required: true },
+      configName, clientId, clientSecret, tenantId,
       { name: 'folderId', label: 'Folder', options: [{ value: '', label: 'Select Folder' }] },
+      newFolder,
     ],
   },
   {
     id: 'sharepoint',
     title: 'SharePoint Document Library',
     connectLabel: 'Connect to SharePoint',
-    description: 'Configure Microsoft OAuth and select a site, document library, and folder.',
-    note: 'Uses delegated Microsoft authorization with offline_access and Sites.Manage.All, matching the Dermis document-library default. Admin consent may be required. Register the Collector callback as a Web redirect URI in your Entra application. This is not the SharePoint List connector.',
+    description: 'Sign in with your Microsoft Entra application and choose a site, document library and folder.',
     fields: [
-      clientId, clientSecret,
-      { name: 'tenantId', label: 'Tenant ID', required: true },
+      configName, clientId, clientSecret, tenantId, siteQuery,
       { name: 'siteId', label: 'SharePoint Site', options: [{ value: '', label: 'Select SharePoint Site' }] },
       { name: 'driveId', label: 'Document Library', options: [{ value: '', label: 'Select Document Library' }] },
       { name: 'folderId', label: 'Folder', options: [{ value: '', label: 'Select Folder' }] },
+      newFolder,
+    ],
+  },
+  {
+    id: 'sharepoint-list',
+    title: 'SharePoint List',
+    connectLabel: 'Connect to SharePoint List',
+    description: 'Sign in with your Microsoft Entra application and choose a site and list.',
+    fields: [
+      configName, clientId, clientSecret, tenantId, siteQuery,
+      { name: 'siteId', label: 'SharePoint Site', options: [{ value: '', label: 'Select SharePoint Site' }] },
+      { name: 'listId', label: 'SharePoint List', options: [{ value: '', label: 'Select SharePoint List' }] },
     ],
   },
   {

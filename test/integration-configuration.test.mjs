@@ -209,3 +209,33 @@ test('AEP Data Source maps XDM fields to form items with their XDM paths', async
   assert.equal(componentFor({ type: 'string', format: 'date' }).fieldType, 'date-input');
   assert.equal(componentFor({ type: 'long' }).type, 'integer');
 });
+
+test('Microsoft connections ask for a name and Entra app, then a site and list or folder', async (t) => {
+  assert.deepEqual(getConfigurationFields('sharepoint-list').map((field) => field.name), [
+    'name', 'clientId', 'clientSecret', 'tenantId', 'siteQuery', 'siteId', 'listId',
+  ]);
+  assert.deepEqual(getConfigurationFields('sharepoint').map((field) => field.name).slice(-4), [
+    'siteId', 'driveId', 'folderId', 'newFolder',
+  ]);
+  const apiUrl = 'https://collector.example';
+  const previousDocument = global.document;
+  global.document = { querySelector: () => ({ content: apiUrl }) };
+  t.after(() => {
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+  });
+  const calls = [];
+  const host = (body) => ({
+    context: { org: 'test-org', repo: 'test-site' },
+    fetch: async (url, options) => {
+      calls.push(`${options.method} ${new URL(url).pathname}`);
+      return Response.json(body);
+    },
+  });
+  await cloudRequest(host({ revision: 'r1', resources: [{ id: 'l1', name: 'Requests' }] }), apiUrl, 'sharepoint-list', 'resources', { kind: 'lists' });
+  await cloudRequest(host({ type: 'sharepoint-list', status: 'deleted' }), apiUrl, 'sharepoint-list', 'reset', { revision: 'r1' });
+  assert.deepEqual(calls, [
+    'POST /integrations/v1/connections/sharepoint-list/test-org/test-site/resources',
+    'POST /integrations/v1/connections/sharepoint-list/test-org/test-site/reset',
+  ]);
+});

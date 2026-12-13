@@ -9,10 +9,6 @@ const configName = { ...name, help: 'Shown to authors when they choose this conf
 const tenantId = {
   name: 'tenantId', label: 'Tenant ID', required: true, help: 'Microsoft Entra tenant ID (GUID) of your application.',
 };
-const siteQuery = { name: 'siteQuery', label: 'Search sites', help: 'Part of the site name; leave empty to list sites.' };
-const newFolder = {
-  name: 'newFolder', label: 'New folder name', help: 'Creates this folder in the selected folder (or uses it if it exists).',
-};
 
 const restAuthentication = {
   None: [],
@@ -122,8 +118,7 @@ export const integrations = [
     description: 'Sign in with your Microsoft Entra application and choose a OneDrive folder.',
     fields: [
       configName, clientId, clientSecret, tenantId,
-      { name: 'folderId', label: 'Folder', options: [{ value: '', label: 'Select Folder' }] },
-      newFolder,
+      { name: 'folderId', label: 'Folder', options: [{ value: '', label: 'Select a folder' }] },
     ],
   },
   {
@@ -132,11 +127,10 @@ export const integrations = [
     connectLabel: 'Connect to SharePoint',
     description: 'Sign in with your Microsoft Entra application and choose a site, document library and folder.',
     fields: [
-      configName, clientId, clientSecret, tenantId, siteQuery,
-      { name: 'siteId', label: 'SharePoint Site', options: [{ value: '', label: 'Select SharePoint Site' }] },
-      { name: 'driveId', label: 'Document Library', options: [{ value: '', label: 'Select Document Library' }] },
-      { name: 'folderId', label: 'Folder', options: [{ value: '', label: 'Select Folder' }] },
-      newFolder,
+      configName, clientId, clientSecret, tenantId,
+      { name: 'siteId', label: 'SharePoint Site', options: [{ value: '', label: 'Select a site' }] },
+      { name: 'driveId', label: 'Document Library', options: [{ value: '', label: 'Select a library' }] },
+      { name: 'folderId', label: 'Folder', options: [{ value: '', label: 'Select a folder' }] },
     ],
   },
   {
@@ -145,9 +139,9 @@ export const integrations = [
     connectLabel: 'Connect to SharePoint List',
     description: 'Sign in with your Microsoft Entra application and choose a site and list.',
     fields: [
-      configName, clientId, clientSecret, tenantId, siteQuery,
-      { name: 'siteId', label: 'SharePoint Site', options: [{ value: '', label: 'Select SharePoint Site' }] },
-      { name: 'listId', label: 'SharePoint List', options: [{ value: '', label: 'Select SharePoint List' }] },
+      configName, clientId, clientSecret, tenantId,
+      { name: 'siteId', label: 'SharePoint Site', options: [{ value: '', label: 'Select a site' }] },
+      { name: 'listId', label: 'SharePoint List', options: [{ value: '', label: 'Select a list' }] },
     ],
   },
   {

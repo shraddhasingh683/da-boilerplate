@@ -118,9 +118,9 @@ function renderConfiguration(integration, root) {
   const actionLabels = {
     aep: ['Connect', 'Fetch sandboxes', 'Save configuration', 'Fetch schemas & datasets', 'Save schema & dataset', 'Reset configuration', 'Refresh schema'],
     marketo: ['Connect & save'],
-    onedrive: ['Connect', 'Fetch folders', 'Open folder', 'Create folder', 'Save configuration', 'Reset configuration'],
-    sharepoint: ['Connect', 'Fetch sites', 'Fetch libraries', 'Fetch folders', 'Open folder', 'Create folder', 'Save configuration', 'Reset configuration'],
-    'sharepoint-list': ['Connect', 'Fetch sites', 'Fetch lists', 'Save configuration', 'Reset configuration'],
+    onedrive: ['Connect', 'Create folder', 'Save configuration', 'Reset configuration'],
+    sharepoint: ['Connect', 'Create folder', 'Save configuration', 'Reset configuration'],
+    'sharepoint-list': ['Connect', 'Save configuration', 'Reset configuration'],
     'google-drive': ['Connect Google account', 'Reload status'],
     'google-sheets': ['Connect Google account', 'Reload status'],
   };

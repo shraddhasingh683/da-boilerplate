@@ -212,11 +212,12 @@ test('AEP Data Source maps XDM fields to form items with their XDM paths', async
 
 test('Microsoft connections ask for a name and Entra app, then a site and list or folder', async (t) => {
   assert.deepEqual(getConfigurationFields('sharepoint-list').map((field) => field.name), [
-    'name', 'clientId', 'clientSecret', 'tenantId', 'siteQuery', 'siteId', 'listId',
+    'name', 'clientId', 'clientSecret', 'tenantId', 'siteId', 'listId',
   ]);
-  assert.deepEqual(getConfigurationFields('sharepoint').map((field) => field.name).slice(-4), [
-    'siteId', 'driveId', 'folderId', 'newFolder',
+  assert.deepEqual(getConfigurationFields('sharepoint').map((field) => field.name).slice(-3), [
+    'siteId', 'driveId', 'folderId',
   ]);
+  assert.deepEqual(getConfigurationFields('onedrive').map((field) => field.name).slice(-1), ['folderId']);
   const apiUrl = 'https://collector.example';
   const previousDocument = global.document;
   global.document = { querySelector: () => ({ content: apiUrl }) };

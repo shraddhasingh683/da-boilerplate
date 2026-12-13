@@ -1,8 +1,9 @@
 import { cloudRequest, ConnectionError } from './connections.js';
 
 const LABELS = { 'google-drive': 'Google Drive', 'google-sheets': 'Google Sheets' };
-// Google consent happens in another tab; poll the saved connection until it changes.
-const POLL_INTERVAL = 3000;
+// Google consent happens in another tab. While this tab is visible, check the saved
+// connection until it changes; while hidden, wait and check once on return.
+const POLL_INTERVAL = 5000;
 const POLL_LIMIT = 10 * 60 * 1000;
 
 export default function enableGoogleAuthoring(provider, status, host, apiUrl) {
@@ -14,6 +15,7 @@ export default function enableGoogleAuthoring(provider, status, host, apiUrl) {
   let revision;
   let pollTimer;
   let pollUntil = 0;
+  let pollFrom;
 
   const update = () => {
     nameField.disabled = busy;
@@ -44,23 +46,30 @@ export default function enableGoogleAuthoring(provider, status, host, apiUrl) {
     if (!quiet) status.textContent = `No ${label} account is connected for this site yet.`;
     return false;
   };
+  let tick;
+  const schedule = () => {
+    window.clearTimeout(pollTimer);
+    if (pollUntil && !document.hidden && Date.now() < pollUntil) {
+      pollTimer = window.setTimeout(tick, POLL_INTERVAL);
+    }
+  };
+  tick = async () => {
+    try {
+      await loadStatus({ quiet: true });
+      if (revision !== pollFrom) {
+        stopPolling();
+        return;
+      }
+    } catch {
+      // Keep waiting; the explicit Reload status button reports errors.
+    }
+    schedule();
+  };
   const poll = () => {
     stopPolling();
     pollUntil = Date.now() + POLL_LIMIT;
-    const previous = revision;
-    const tick = async () => {
-      try {
-        await loadStatus({ quiet: true });
-        if (revision !== previous) {
-          stopPolling();
-          return;
-        }
-      } catch {
-        // Keep waiting; the explicit Reload status button reports errors.
-      }
-      if (Date.now() < pollUntil) pollTimer = window.setTimeout(tick, POLL_INTERVAL);
-    };
-    pollTimer = window.setTimeout(tick, POLL_INTERVAL);
+    pollFrom = revision;
+    schedule();
   };
   const run = async (task) => {
     if (busy) return;
@@ -94,8 +103,9 @@ export default function enableGoogleAuthoring(provider, status, host, apiUrl) {
     poll();
   }));
   reload.addEventListener('click', () => run(() => loadStatus()));
-  window.addEventListener('focus', () => {
-    if (pollUntil && !busy) loadStatus({ quiet: true }).catch(() => {});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) window.clearTimeout(pollTimer);
+    else if (pollUntil && !busy) tick();
   });
   window.addEventListener('pagehide', stopPolling);
   update();

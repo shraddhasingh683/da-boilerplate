@@ -308,6 +308,10 @@
   padding-top: 8px;
 }
 
+.forms-integrations [hidden] {
+  display: none !important;
+}
+
 .forms-integrations .step-actions {
   margin: -8px 0 28px;
   padding-top: 0;

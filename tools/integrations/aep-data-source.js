@@ -1,5 +1,5 @@
 /*
- * AEP Data Source: a DA sidebar that shows the stored schema of the site's AEP dataset (see
+ * Data Source: a DA sidebar that shows the stored schema of the site's AEP dataset (see
  * Integrations > Adobe Experience Platform) and adds the chosen fields to the form block where
  * the cursor is. Each field keeps its XDM path, so submissions can be shaped for the dataset.
  */
@@ -20,6 +20,9 @@ const state = {
   sdk: null,
   host: null,
   schema: null,
+  schemaStatus: 'idle', // idle | loading | loaded | error
+  schemaError: '',
+  apiUrl: '',
   live: null, // { html, blockIndex, editable }
   form: null, // readFormBlock() of the selected block
   selected: new Set(), // XDM paths of chosen leaf fields
@@ -38,7 +41,7 @@ function h(tag, props = {}, ...children) {
     else if (value === true) node.setAttribute(key, '');
     else if (value !== false && value !== undefined) node.setAttribute(key, value);
   });
-  node.append(...children.flat().filter(Boolean));
+  node.append(...children.flat(Infinity).filter(Boolean));
   return node;
 }
 
@@ -80,10 +83,35 @@ async function addFields() {
   }
 }
 
+/** The AEP settings the Submission wizard saved on the form, if AEP is its destination. */
+function aepSettings(model) {
+  const draft = model?.properties?.['fd:submitDraft'];
+  return draft?.action === 'aep' && draft.settings?.connectionRef ? draft.settings : null;
+}
+
+async function loadSchema() {
+  if (state.schemaStatus !== 'idle') return;
+  state.schemaStatus = 'loading';
+  rerender();
+  try {
+    state.schema = await cloudRequest(state.host, state.apiUrl, 'aep', 'schema');
+    state.schema.fields.forEach((field) => { if (isGroup(field)) state.expanded.add(field.path); });
+    state.schemaStatus = 'loaded';
+  } catch (error) {
+    state.schemaStatus = 'error';
+    state.schemaError = error instanceof ConnectionError && error.reason === 'endpointUnavailable'
+      ? 'No dataset schema is stored yet. In Integrations > Adobe Experience Platform, save the schema and dataset (or use Refresh schema).'
+      : (error.message || 'Could not load the dataset schema.');
+  }
+  rerender();
+}
+
 function receive({ html, selection, editable }) {
   const blockIndex = selection?.blockIndex ?? null;
   state.live = { html, blockIndex, editable: editable !== false };
   state.form = blockIndex === null ? null : readFormBlock(html, blockIndex);
+  // The schema is shown once the form uses an AEP cloud configuration (chosen in Submission).
+  if (aepSettings(state.form?.model)) loadSchema();
   rerender();
 }
 
@@ -123,6 +151,7 @@ function fieldLabel(field) {
     { class: supported ? '' : 'ds-unsupported', title: field.description || field.path },
     checkbox,
     h('span', { class: 'ds-title', text: field.title }),
+    field.name !== field.title ? h('span', { class: 'ds-name', text: field.name }) : null,
     field.required ? h('span', { class: 'ds-required', text: '*' }) : null,
     h('span', { class: 'ds-type', text: type }),
   );
@@ -143,7 +172,7 @@ function renderField(field, depth) {
     : h('span', { class: 'ds-twisty' });
   const row = h('div', { class: 'ds-row', style: `--depth:${depth}` }, twisty, fieldLabel(field));
   const children = group && open
-    ? field.children.map((child) => renderField(child, depth + 1)) : [];
+    ? field.children.flatMap((child) => renderField(child, depth + 1) || []) : [];
   return [row, ...children];
 }
 
@@ -152,7 +181,7 @@ function renderHeader(schema) {
   return h(
     'header',
     { class: 'ds-header' },
-    h('h1', { text: 'AEP Data Source' }),
+    h('h1', { text: 'Data Source' }),
     h('p', { class: 'ds-meta', text: `${schema.schemaTitle} · dataset ${schema.datasetName} · ${schema.fieldCount} fields` }),
     h('p', { class: 'ds-meta', text: `Schema fetched ${fetched}. Refresh it in Integrations > Adobe Experience Platform.` }),
   );
@@ -193,18 +222,37 @@ function renderFooter() {
   return h('footer', { class: 'ds-footer' }, h('p', { role: 'status', text: state.message || target }), button);
 }
 
-function render() {
-  if (!state.schema) return;
+const note = (text, error = false) => h('p', { class: error ? 'ds-empty ds-error' : 'ds-empty', text });
+
+function renderBody() {
+  const settings = aepSettings(state.form?.model);
+  if (!state.form?.model) return [note('Place the cursor in a form block to use its data source.')];
+  if (!settings) {
+    return [note('This form has no Adobe Experience Platform destination yet. In Submission, choose '
+      + 'Adobe Experience Platform and a cloud configuration; its dataset schema appears here.')];
+  }
+  if (state.schemaStatus === 'error') return [note(state.schemaError, true)];
+  if (state.schemaStatus !== 'loaded') return [note('Loading the dataset schema…')];
+  const mismatch = settings.aepDatasetId && settings.aepDatasetId !== state.schema.datasetId
+    ? note(`This form uses dataset ${settings.aepDatasetId}, but the site's AEP configuration now uses `
+      + `${state.schema.datasetName}. Update the form in Submission.`, true)
+    : null;
   const rows = state.schema.fields.map((field) => renderField(field, 0));
   const tree = h('div', { class: 'ds-tree', role: 'tree' }, rows);
-  app.replaceChildren(renderHeader(state.schema), renderTools(), tree, renderFooter());
+  return [mismatch, renderTools(), tree, renderFooter()].filter(Boolean);
+}
+
+function render() {
+  const header = state.schemaStatus === 'loaded' && aepSettings(state.form?.model)
+    ? renderHeader(state.schema) : h('header', { class: 'ds-header' }, h('h1', { text: 'Data Source' }));
+  app.replaceChildren(header, ...renderBody());
 }
 rerender = render;
 
 /* ---------- Start ---------- */
 
 async function init() {
-  app.replaceChildren(h('p', { class: 'ds-empty', text: 'Loading the AEP dataset schema…' }));
+  app.replaceChildren(h('p', { class: 'ds-empty', text: 'Connecting to DA…' }));
   let sdk;
   try {
     sdk = await DA_SDK;
@@ -224,21 +272,13 @@ async function init() {
     context: { org, repo },
     fetch: (url, options) => sdk.actions.daFetch(url, { ...options, credentials: 'omit', redirect: 'error' }),
   };
-  const apiUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
-  try {
-    state.schema = await cloudRequest(state.host, apiUrl, 'aep', 'schema');
-  } catch (error) {
-    const text = error instanceof ConnectionError && error.reason === 'endpointUnavailable'
-      ? 'No AEP dataset schema is stored for this site. In Integrations > Adobe Experience Platform, save a schema and dataset (or use Refresh schema).'
-      : (error.message || 'Could not load the AEP dataset schema.');
-    app.replaceChildren(h('p', { class: 'ds-empty ds-error', text }));
+  state.apiUrl = document.querySelector('meta[name="forms-integrations-api"]')?.content;
+  if (typeof sdk.actions.subscribeLiveDocument !== 'function') {
+    app.replaceChildren(note('This version of DA does not share the live document with extensions.', true));
     return;
   }
-  state.schema.fields.forEach((field) => { if (isGroup(field)) state.expanded.add(field.path); });
-  if (typeof sdk.actions.subscribeLiveDocument === 'function') {
-    sdk.actions.subscribeLiveDocument(receive);
-  }
   render();
+  sdk.actions.subscribeLiveDocument(receive);
 }
 
 init();

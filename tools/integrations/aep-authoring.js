@@ -42,13 +42,13 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   placeAfter('orgId', connect);
   placeAfter('platformUrl', discover);
   placeAfter('sandbox_name', save);
-  placeAfter('dataset_id', fetchResources, saveResources, refreshSchema);
+  placeAfter('dataset_id', fetchResources, saveResources);
   // The stored schema snapshot feeds the AEP Data Source plugin.
   const schemaInfo = document.createElement('p');
   schemaInfo.className = 'dataset-preview schema-info';
   schemaInfo.setAttribute('role', 'status');
   schemaInfo.hidden = true;
-  refreshSchema.closest('.step-actions').after(schemaInfo);
+  saveResources.closest('.step-actions').after(schemaInfo);
   const showSchema = (snapshot) => {
     schemaInfo.textContent = `Schema "${snapshot.schemaTitle}" stored: ${snapshot.fieldCount} fields`
       + ` (fetched ${new Date(snapshot.fetchedAt).toLocaleString()}). Use it in the AEP Data Source plugin.`;
@@ -56,8 +56,11 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   };
   const resetGroup = document.createElement('div');
   resetGroup.className = 'configuration-actions step-actions reset-actions';
-  resetGroup.append(reset);
-  saveResources.closest('.step-actions').after(resetGroup);
+  resetGroup.append(refreshSchema, reset);
+  schemaInfo.after(resetGroup);
+  // Steps appear one at a time: connect → sandbox → schema & dataset → manage.
+  const showField = (name, visible) => { field(name).closest('.configuration-field').hidden = !visible; };
+  const showGroup = (button, visible) => { button.closest('.step-actions').hidden = !visible; };
   actions.hidden = true;
   const preview = document.createElement('p');
   preview.className = 'dataset-preview';
@@ -108,6 +111,17 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     reset.disabled = busy || !revision;
     refreshSchema.hidden = !saved.datasetId;
     refreshSchema.disabled = busy || !revision || !saved.datasetId;
+    let step = 4;
+    if (!revision) step = 1;
+    else if (!savedSandbox) step = 2;
+    else if (!saved.datasetId) step = 3;
+    ['platformUrl', 'sandbox_name'].forEach((name) => showField(name, step >= 2));
+    showGroup(discover, step >= 2);
+    showGroup(save, step >= 2);
+    ['schema_id', 'dataset_id'].forEach((name) => showField(name, step >= 3));
+    showGroup(fetchResources, step >= 3);
+    if (step < 4) schemaInfo.hidden = true;
+    resetGroup.hidden = !revision;
   };
   const destination = () => ({
     revision, imsOrgId: field('orgId').value.trim(), platformUrl: field('platformUrl').value.trim(),

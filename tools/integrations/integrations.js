@@ -5,9 +5,10 @@ import enableAEPAuthoring from './aep-authoring.js';
 import enableProviderAuthoring from './provider-authoring.js';
 import enableGoogleAuthoring from './google-authoring.js';
 import enableMicrosoftAuthoring from './microsoft-authoring.js';
+import enableMondayAuthoring from './monday-authoring.js';
 import formReturnUrl from './return-url.js';
 
-const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'google-drive', 'google-sheets'];
+const activeProviders = ['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'google-drive', 'google-sheets', 'monday'];
 const microsoftProviders = ['onedrive', 'sharepoint', 'sharepoint-list'];
 
 function element(tag, text, className) {
@@ -123,6 +124,7 @@ function renderConfiguration(integration, root) {
     'sharepoint-list': ['Connect', 'Save configuration', 'Reset configuration'],
     'google-drive': ['Connect Google account', 'Reload status'],
     'google-sheets': ['Connect Google account', 'Reload status'],
+    monday: ['Connect', 'Save configuration', 'Reset configuration'],
   };
   (actionLabels[integration.id] || ['Connect', 'Save & Close']).forEach((text) => {
     const button = element('button', text);
@@ -189,6 +191,7 @@ async function loadSite(integration, status) {
       if (id === 'aep') enableAEPAuthoring(status, host, apiUrl);
       else if (id.startsWith('google-')) enableGoogleAuthoring(id, status, host, apiUrl);
       else if (microsoftProviders.includes(id)) enableMicrosoftAuthoring(id, status, host, apiUrl);
+      else if (id === 'monday') enableMondayAuthoring(status, host, apiUrl);
       else enableProviderAuthoring(id, status, host, apiUrl);
       lookupStatus = element('p', '', 'connection-lookup-status');
       lookupStatus.setAttribute('role', 'status');

@@ -145,6 +145,22 @@ export const integrations = [
     ],
   },
   {
+    id: 'monday',
+    title: 'monday.com',
+    connectLabel: 'Connect to monday.com',
+    description: 'Sign in to monday.com and choose the board (and group) where submissions are added as items.',
+    fields: [
+      configName,
+      { name: 'boardId', label: 'Board', options: [{ value: '', label: 'Select a board' }] },
+      {
+        name: 'groupId',
+        label: 'Group',
+        options: [{ value: '', label: 'Any group (board default)' }],
+        help: 'Optional. New items go to this group of the board.',
+      },
+    ],
+  },
+  {
     id: 'rest',
     title: 'REST endpoint',
     description: 'Explore the existing AEM REST authentication modes and their fields.',

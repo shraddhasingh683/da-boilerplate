@@ -78,7 +78,7 @@ async function serviceError(response, fallback) {
 export async function listConnections(host, provider, apiUrl) {
   if (!host) throw new ConnectionError('unauthorized');
   const base = connectionAPI(apiUrl);
-  if (!['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'rest', 'google-drive', 'google-sheets'].includes(provider)) {
+  if (!['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'rest', 'google-drive', 'google-sheets', 'monday'].includes(provider)) {
     throw new ConnectionError('invalid');
   }
   const { org, repo } = host.context;
@@ -132,7 +132,7 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
   if (!host) throw new ConnectionError('unauthorized');
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))
-        || !['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'google-drive', 'google-sheets'].includes(provider)
+        || !['aep', 'marketo', 'onedrive', 'sharepoint', 'sharepoint-list', 'google-drive', 'google-sheets', 'monday'].includes(provider)
         || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset', 'reset', 'schema'].includes(action)) {
     throw new ConnectionError('invalid');
   }
@@ -175,6 +175,10 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
       const authorization = new URL(body.authorizationUrl);
       if (authorization.origin !== 'https://accounts.google.com'
             || authorization.pathname !== '/o/oauth2/v2/auth') throw new Error();
+    } else if (action === 'authorize' && provider === 'monday') {
+      const authorization = new URL(body.authorizationUrl);
+      if (authorization.origin !== 'https://auth.monday.com'
+            || authorization.pathname !== '/oauth2/authorize') throw new Error();
     } else if (action === 'authorize') {
       const authorization = new URL(body.authorizationUrl);
       if (authorization.origin !== 'https://login.microsoftonline.com'

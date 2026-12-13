@@ -240,3 +240,32 @@ test('Microsoft connections ask for a name and Entra app, then a site and list o
     'POST /integrations/v1/connections/sharepoint-list/test-org/test-site/reset',
   ]);
 });
+
+test('monday.com asks only for a name, then a board and optional group; sign-in goes to monday.com', async (t) => {
+  assert.deepEqual(getConfigurationFields('monday').map((field) => field.name), ['name', 'boardId', 'groupId']);
+  const apiUrl = 'https://collector.example';
+  const previousDocument = global.document;
+  global.document = { querySelector: () => ({ content: apiUrl }) };
+  t.after(() => {
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+  });
+  const calls = [];
+  const host = (body) => ({
+    context: { org: 'test-org', repo: 'test-site' },
+    fetch: async (url, options) => {
+      calls.push(`${options.method} ${new URL(url).pathname}`);
+      return Response.json(body);
+    },
+  });
+  await cloudRequest(host({ authorizationUrl: 'https://auth.monday.com/oauth2/authorize?client_id=x' }), apiUrl, 'monday', 'authorize', { name: 'Leads' });
+  await assert.rejects(
+    cloudRequest(host({ authorizationUrl: 'https://evil.example/oauth2/authorize' }), apiUrl, 'monday', 'authorize', { name: 'Leads' }),
+    (error) => error.reason === 'requestInvalid',
+  );
+  await cloudRequest(host({ revision: 'r1', resources: [{ id: '123', name: 'Leads' }] }), apiUrl, 'monday', 'resources', { kind: 'boards' });
+  assert.deepEqual(calls.slice(0, 1).concat(calls.slice(-1)), [
+    'POST /integrations/v1/connections/monday/test-org/test-site/authorize',
+    'POST /integrations/v1/connections/monday/test-org/test-site/resources',
+  ]);
+});

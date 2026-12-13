@@ -19,12 +19,6 @@ body {
   font-size: 16px;
 }
 
-.ds-meta {
-  margin: 0;
-  color: #6e6e6e;
-  font-size: 12px;
-  overflow-wrap: anywhere;
-}
 
 .ds-tools {
   display: flex;
@@ -84,24 +78,11 @@ body {
   white-space: nowrap;
 }
 
-.ds-name {
-  overflow: hidden;
-  color: #8e8e8e;
-  font-family: ui-monospace, sfmono-regular, menlo, monospace;
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 
 .ds-required {
   color: #d7373f;
 }
 
-.ds-type {
-  margin-left: auto;
-  color: #8e8e8e;
-  font-size: 11px;
-}
 
 .ds-unsupported {
   color: #8e8e8e;

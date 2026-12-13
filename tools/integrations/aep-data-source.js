@@ -148,12 +148,10 @@ function fieldLabel(field) {
   });
   return h(
     'label',
-    { class: supported ? '' : 'ds-unsupported', title: field.description || field.path },
+    { class: supported ? '' : 'ds-unsupported', title: `${field.path} · ${type}` },
     checkbox,
     h('span', { class: 'ds-title', text: field.title }),
-    field.name !== field.title ? h('span', { class: 'ds-name', text: field.name }) : null,
     field.required ? h('span', { class: 'ds-required', text: '*' }) : null,
-    h('span', { class: 'ds-type', text: type }),
   );
 }
 
@@ -174,17 +172,6 @@ function renderField(field, depth) {
   const children = group && open
     ? field.children.flatMap((child) => renderField(child, depth + 1) || []) : [];
   return [row, ...children];
-}
-
-function renderHeader(schema) {
-  const fetched = new Date(schema.fetchedAt).toLocaleString();
-  return h(
-    'header',
-    { class: 'ds-header' },
-    h('h1', { text: 'Data Source' }),
-    h('p', { class: 'ds-meta', text: `${schema.schemaTitle} · dataset ${schema.datasetName} · ${schema.fieldCount} fields` }),
-    h('p', { class: 'ds-meta', text: `Schema fetched ${fetched}. Refresh it in Integrations > Adobe Experience Platform.` }),
-  );
 }
 
 function renderTools() {
@@ -243,8 +230,7 @@ function renderBody() {
 }
 
 function render() {
-  const header = state.schemaStatus === 'loaded' && aepSettings(state.form?.model)
-    ? renderHeader(state.schema) : h('header', { class: 'ds-header' }, h('h1', { text: 'Data Source' }));
+  const header = h('header', { class: 'ds-header' }, h('h1', { text: 'Data Source' }));
   app.replaceChildren(header, ...renderBody());
 }
 rerender = render;

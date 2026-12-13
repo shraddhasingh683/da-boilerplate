@@ -28,7 +28,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   const oauthFields = ['clientId', 'clientSecret', 'oauthUrl'].map(field);
   const destinationFields = ['orgId', 'platformUrl'].map(field);
   const actions = form.querySelector('.configuration-actions');
-  const [connect, discover, save, fetchResources, saveResources, reset] = actions.querySelectorAll('button');
+  const [connect, discover, save, fetchResources, saveResources, reset, refreshSchema] = actions.querySelectorAll('button');
   const sandbox = field('sandbox_name');
   const dataset = field('dataset_id');
   const schema = field('schema_id');
@@ -42,7 +42,18 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   placeAfter('orgId', connect);
   placeAfter('platformUrl', discover);
   placeAfter('sandbox_name', save);
-  placeAfter('dataset_id', fetchResources, saveResources);
+  placeAfter('dataset_id', fetchResources, saveResources, refreshSchema);
+  // The stored schema snapshot feeds the AEP Data Source plugin.
+  const schemaInfo = document.createElement('p');
+  schemaInfo.className = 'dataset-preview schema-info';
+  schemaInfo.setAttribute('role', 'status');
+  schemaInfo.hidden = true;
+  refreshSchema.closest('.step-actions').after(schemaInfo);
+  const showSchema = (snapshot) => {
+    schemaInfo.textContent = `Schema "${snapshot.schemaTitle}" stored: ${snapshot.fieldCount} fields`
+      + ` (fetched ${new Date(snapshot.fetchedAt).toLocaleString()}). Use it in the AEP Data Source plugin.`;
+    schemaInfo.hidden = false;
+  };
   const resetGroup = document.createElement('div');
   resetGroup.className = 'configuration-actions step-actions reset-actions';
   resetGroup.append(reset);
@@ -95,6 +106,8 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       || !valid([nameField, ...destinationFields]);
     reset.hidden = !revision;
     reset.disabled = busy || !revision;
+    refreshSchema.hidden = !saved.datasetId;
+    refreshSchema.disabled = busy || !revision || !saved.datasetId;
   };
   const destination = () => ({
     revision, imsOrgId: field('orgId').value.trim(), platformUrl: field('platformUrl').value.trim(),
@@ -116,6 +129,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       resources: 'Discovering schemas and datasets in the saved sandbox...',
       dataset: 'Loading the selected dataset and its schema...',
       reset: 'Deleting the saved configuration...',
+      schema: 'Fetching and storing the full dataset schema...',
     };
     status.textContent = progress[action];
     try {
@@ -261,6 +275,16 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       saved = { schemaId: connection.schemaId, datasetId: connection.datasetId };
       status.textContent = `Saved dataset "${connection.datasetName || connection.datasetId}" for sandbox "${connection.sandboxName}". This configuration is now ready in Forms. Submission delivery was not tested.`;
       window.dispatchEvent(new Event('aep-configuration-ready'));
+      // Store the dataset's full schema for the Data Source plugin.
+      window.setTimeout(() => refreshSchema.click());
+    });
+  });
+  refreshSchema.addEventListener('click', () => {
+    if (refreshSchema.disabled) return;
+    const message = status.textContent;
+    run('schema', { revision }, (snapshot) => {
+      showSchema(snapshot);
+      status.textContent = message;
     });
   });
   // Reset needs two clicks: the first arms it for a few seconds, the second deletes.
@@ -285,6 +309,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       revision = undefined;
       savedSandbox = undefined;
       saved = {};
+      schemaInfo.hidden = true;
       ['name', 'orgId'].forEach((name) => { field(name).value = ''; });
       clientIdField.value = '';
       clearClientIdMask();
@@ -320,6 +345,12 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       savedSandbox = connection.sandboxName;
       addSandbox(connection.sandboxName);
       saved = { schemaId: connection.schemaId, datasetId: connection.datasetId };
+      if (connection.datasetId) {
+        aepRequest(host, apiUrl, 'schema').then(showSchema).catch(() => {
+          schemaInfo.textContent = 'No schema is stored for this dataset yet. Use Refresh schema.';
+          schemaInfo.hidden = false;
+        });
+      }
       status.textContent = connection.datasetId
         ? `Saved configuration loaded: sandbox "${connection.sandboxName}", dataset "${connection.datasetName || connection.datasetId}". Fetch schemas & datasets to change it.`
         : `Sandbox "${connection.sandboxName}" is saved. Fetch schemas & datasets to finish the configuration.`;

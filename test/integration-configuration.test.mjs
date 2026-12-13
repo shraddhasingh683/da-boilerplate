@@ -153,3 +153,59 @@ test('AEP reset posts the revision and accepts only a deleted confirmation', asy
     { reason: 'requestInvalid' },
   );
 });
+
+test('AEP Data Source maps XDM fields to form items with their XDM paths', async () => {
+  const { buildItems, componentFor } = await import('../tools/integrations/aep-data-source-model.js');
+  const fields = [
+    {
+      path: 'personalEmail',
+      name: 'personalEmail',
+      title: 'Personal email',
+      type: 'object',
+      children: [{
+        path: 'personalEmail.address', name: 'address', title: 'Email', type: 'string', format: 'email', required: true,
+      }],
+    },
+    {
+      path: 'person',
+      name: 'person',
+      title: 'Person',
+      type: 'object',
+      children: [{
+        path: 'person.gender', name: 'gender', title: 'Gender', type: 'string', enum: ['male', 'female'], enumNames: ['Male', 'Female'],
+      }],
+    },
+    {
+      path: 'loyalty',
+      name: 'loyalty',
+      title: 'Loyalty',
+      type: 'array',
+      itemType: 'object',
+      children: [{
+        path: 'loyalty[].points', name: 'points', title: 'Points', type: 'integer',
+      }],
+    },
+  ];
+  const selected = new Set(['personalEmail.address', 'loyalty[].points']);
+  const [email, loyalty] = buildItems(fields, { selected, taken: new Set(['address']) });
+  assert.equal(email.fieldType, 'panel');
+  assert.deepEqual(email.items[0], {
+    fieldType: 'email',
+    type: 'string',
+    format: 'email',
+    name: 'address1',
+    label: { value: 'Email' },
+    required: true,
+    dataRef: '$.personalEmail.address',
+    properties: { 'aep:xdmPath': 'personalEmail.address' },
+  });
+  assert.equal(loyalty.repeatable, true);
+  assert.equal(loyalty.dataRef, '$.loyalty');
+  assert.equal(loyalty.items[0].dataRef, undefined);
+  assert.equal(loyalty.items[0].properties['aep:xdmPath'], 'loyalty[].points');
+  const flat = buildItems(fields, { selected: new Set(['person.gender']), grouped: false });
+  assert.deepEqual(flat.map((item) => [item.fieldType, item.enumNames]), [['drop-down', ['Male', 'Female']]]);
+  assert.equal(componentFor({ type: 'boolean' }).fieldType, 'checkbox');
+  assert.equal(componentFor({ type: 'string', format: 'date' }).fieldType, 'date-input');
+  assert.equal(componentFor({ type: 'long' }).type, 'integer');
+});

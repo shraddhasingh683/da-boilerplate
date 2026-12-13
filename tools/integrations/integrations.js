@@ -114,7 +114,7 @@ function renderConfiguration(integration, root) {
 
   const actions = element('div', '', 'configuration-actions');
   const actionLabels = {
-    aep: ['Connect', 'Fetch sandboxes', 'Save configuration', 'Fetch schemas & datasets', 'Save schema & dataset', 'Reset configuration'],
+    aep: ['Connect', 'Fetch sandboxes', 'Save configuration', 'Fetch schemas & datasets', 'Save schema & dataset', 'Reset configuration', 'Refresh schema'],
     marketo: ['Connect & save'],
     onedrive: ['Connect', 'Reload OAuth status', 'Fetch folders', 'Browse selected folder', 'Save configuration'],
     sharepoint: ['Connect', 'Reload OAuth status', 'Fetch sites', 'Fetch document libraries', 'Fetch folders', 'Browse selected folder', 'Save configuration'],

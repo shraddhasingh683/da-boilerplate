@@ -133,20 +133,22 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))
         || !['aep', 'marketo', 'onedrive', 'sharepoint', 'google-drive', 'google-sheets'].includes(provider)
-        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset', 'reset'].includes(action)) {
+        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset', 'reset', 'schema'].includes(action)) {
     throw new ConnectionError('invalid');
   }
   const base = connectionAPI(apiUrl);
+  // Actions are POSTs; "schema" without input reads the stored AEP schema snapshot (GET).
+  const post = !!action && !(action === 'schema' && input === undefined);
   const prefix = ['aep', 'marketo'].includes(provider)
     ? `/connections/${provider}config` : `/integrations/v1/connections/${provider}`;
   const url = `${base}${prefix}/${encodeURIComponent(org)}/${encodeURIComponent(repo)}${action ? `/${action}` : ''}`;
   const response = await fetchConnection(host, url, {
-    method: action ? 'POST' : 'GET',
+    method: post ? 'POST' : 'GET',
     cache: 'no-store',
     credentials: 'omit',
     redirect: 'error',
     signal: AbortSignal.timeout(25000),
-    ...(action ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {}),
+    ...(post ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(input) } : {}),
   });
   if (response.status !== 200) {
     const reason = {
@@ -181,6 +183,9 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
       if (typeof body.revision !== 'string'
         || !Array.isArray(body.resources)
         || body.resources.some((item) => typeof item?.id !== 'string' || typeof item.name !== 'string')) throw new Error();
+    } else if (action === 'schema') {
+      if (typeof body?.schemaId !== 'string' || typeof body.datasetId !== 'string'
+        || !Array.isArray(body.fields)) throw new Error();
     } else if (action === 'reset') {
       if (body?.type !== provider || body.status !== 'deleted') throw new Error();
     } else if (action === 'dataset') {

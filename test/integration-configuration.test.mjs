@@ -126,3 +126,30 @@ test('return links accept only the DA editor of the same site', async () => {
   ].forEach((value) => assert.equal(formReturnUrl(search(value), 'test-org', 'test-site'), undefined, value));
   assert.equal(formReturnUrl('', 'test-org', 'test-site'), undefined);
 });
+
+test('AEP reset posts the revision and accepts only a deleted confirmation', async (t) => {
+  const apiUrl = 'https://collector.example';
+  const previousDocument = global.document;
+  global.document = { querySelector: () => ({ content: apiUrl }) };
+  t.after(() => {
+    if (previousDocument === undefined) delete global.document;
+    else global.document = previousDocument;
+  });
+  const requests = [];
+  const host = (body) => ({
+    context: { org: 'test-org', repo: 'test-site' },
+    fetch: async (url, options) => {
+      requests.push({ path: new URL(url).pathname, method: options.method, body: options.body });
+      return Response.json(body);
+    },
+  });
+  const deleted = await cloudRequest(host({ type: 'aep', status: 'deleted' }), apiUrl, 'aep', 'reset', { revision: 'r1' });
+  assert.deepEqual(deleted, { type: 'aep', status: 'deleted' });
+  assert.deepEqual(requests[0], {
+    path: '/connections/aepconfig/test-org/test-site/reset', method: 'POST', body: '{"revision":"r1"}',
+  });
+  await assert.rejects(
+    cloudRequest(host({ type: 'aep', status: 'connected', revision: 'r2' }), apiUrl, 'aep', 'reset', { revision: 'r1' }),
+    { reason: 'requestInvalid' },
+  );
+});

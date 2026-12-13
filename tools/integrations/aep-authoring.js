@@ -13,11 +13,22 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     secretField.placeholder = '';
     delete secretField.dataset.savedSecret;
   };
+  // A saved Client ID is shown only as its last characters (clientIdHint from the Collector).
+  const clientIdField = field('clientId');
+  const maskClientId = (hint) => {
+    clientIdField.value = '';
+    clientIdField.placeholder = hint;
+    clientIdField.dataset.savedClientId = 'true';
+  };
+  const clearClientIdMask = () => {
+    clientIdField.placeholder = '';
+    delete clientIdField.dataset.savedClientId;
+  };
   const nameField = field('name');
   const oauthFields = ['clientId', 'clientSecret', 'oauthUrl'].map(field);
   const destinationFields = ['orgId', 'platformUrl'].map(field);
   const actions = form.querySelector('.configuration-actions');
-  const [connect, discover, save, fetchResources, saveResources] = actions.querySelectorAll('button');
+  const [connect, discover, save, fetchResources, saveResources, reset] = actions.querySelectorAll('button');
   const sandbox = field('sandbox_name');
   const dataset = field('dataset_id');
   const schema = field('schema_id');
@@ -32,6 +43,10 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   placeAfter('platformUrl', discover);
   placeAfter('sandbox_name', save);
   placeAfter('dataset_id', fetchResources, saveResources);
+  const resetGroup = document.createElement('div');
+  resetGroup.className = 'configuration-actions step-actions reset-actions';
+  resetGroup.append(reset);
+  saveResources.closest('.step-actions').after(resetGroup);
   actions.hidden = true;
   const preview = document.createElement('p');
   preview.className = 'dataset-preview';
@@ -78,6 +93,8 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     schema.disabled = busy || schema.options.length < 2;
     saveResources.disabled = busy || !revision || !sandboxSaved || !dataset.value || !schema.value
       || !valid([nameField, ...destinationFields]);
+    reset.hidden = !revision;
+    reset.disabled = busy || !revision;
   };
   const destination = () => ({
     revision, imsOrgId: field('orgId').value.trim(), platformUrl: field('platformUrl').value.trim(),
@@ -98,12 +115,13 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       configure: 'Saving configuration...',
       resources: 'Discovering schemas and datasets in the saved sandbox...',
       dataset: 'Loading the selected dataset and its schema...',
+      reset: 'Deleting the saved configuration...',
     };
     status.textContent = progress[action];
     try {
       const body = await aepRequest(host, apiUrl, action, input);
       success(body);
-      if (['authenticate', 'configure'].includes(action)) {
+      if (['authenticate', 'configure', 'reset'].includes(action)) {
         window.dispatchEvent(new Event('aep-connection-saved'));
       }
     } catch (error) {
@@ -122,6 +140,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
   form.addEventListener('input', (event) => {
     generation += 1;
     if (event.target === secretField) clearSecretMask();
+    if (event.target === clientIdField) clearClientIdMask();
     if (oauthFields.includes(event.target)) {
       revision = undefined;
       savedSandbox = undefined;
@@ -244,6 +263,38 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
       window.dispatchEvent(new Event('aep-configuration-ready'));
     });
   });
+  // Reset needs two clicks: the first arms it for a few seconds, the second deletes.
+  const resetLabel = reset.textContent;
+  let resetTimer;
+  const disarmReset = () => {
+    window.clearTimeout(resetTimer);
+    resetTimer = undefined;
+    reset.textContent = resetLabel;
+    reset.classList.remove('armed');
+  };
+  reset.addEventListener('click', () => {
+    if (reset.disabled) return;
+    if (!resetTimer) {
+      reset.textContent = 'Click again to delete this configuration';
+      reset.classList.add('armed');
+      resetTimer = window.setTimeout(disarmReset, 6000);
+      return;
+    }
+    disarmReset();
+    run('reset', { revision }, () => {
+      revision = undefined;
+      savedSandbox = undefined;
+      saved = {};
+      ['name', 'orgId'].forEach((name) => { field(name).value = ''; });
+      clientIdField.value = '';
+      clearClientIdMask();
+      secretField.value = '';
+      clearSecretMask();
+      clearSandboxes();
+      clearResources();
+      status.textContent = 'Configuration deleted. Enter a name and credentials to create a new one.';
+    });
+  });
   form.addEventListener('submit', (event) => { event.preventDefault(); });
   window.addEventListener('pagehide', () => {
     generation += 1;
@@ -261,6 +312,7 @@ export default function enableAEPAuthoring(status, host, apiUrl) {
     // The Collector reports a generated name when none was saved; do not prefill it as if authored.
     const generated = ['AEP (configuration incomplete)', `AEP (${connection.sandboxName})`];
     if (connection.name && !generated.includes(connection.name)) nameField.value = connection.name;
+    if (connection.clientIdHint) maskClientId(connection.clientIdHint);
     if (connection.imsOrgId) field('orgId').value = connection.imsOrgId;
     if (connection.platformUrl) field('platformUrl').value = connection.platformUrl;
     maskSecret();

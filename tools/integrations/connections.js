@@ -133,7 +133,7 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
   const { org, repo } = host.context;
   if (![org, repo].every((value) => typeof value === 'string' && /^[a-z0-9][a-z0-9._-]*$/i.test(value))
         || !['aep', 'marketo', 'onedrive', 'sharepoint', 'google-drive', 'google-sheets'].includes(provider)
-        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset'].includes(action)) {
+        || !['', 'connect', 'authenticate', 'sandboxes', 'configure', 'authorize', 'resources', 'dataset', 'reset'].includes(action)) {
     throw new ConnectionError('invalid');
   }
   const base = connectionAPI(apiUrl);
@@ -181,6 +181,8 @@ export async function cloudRequest(host, apiUrl, provider, action, input) {
       if (typeof body.revision !== 'string'
         || !Array.isArray(body.resources)
         || body.resources.some((item) => typeof item?.id !== 'string' || typeof item.name !== 'string')) throw new Error();
+    } else if (action === 'reset') {
+      if (body?.type !== provider || body.status !== 'deleted') throw new Error();
     } else if (action === 'dataset') {
       if (typeof body.revision !== 'string' || typeof body.dataset?.id !== 'string'
         || typeof body.dataset?.name !== 'string') throw new Error();

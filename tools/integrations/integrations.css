@@ -313,6 +313,17 @@
   padding-top: 0;
 }
 
+.forms-integrations .reset-actions {
+  border-top: 1px solid #e1e1e1;
+  padding-top: 16px;
+}
+
+.forms-integrations .reset-actions button.armed {
+  background: #d7373f;
+  border-color: #d7373f;
+  color: #fff;
+}
+
 .forms-integrations .dataset-preview {
   margin: 8px 0 0;
   font-size: 14px;
